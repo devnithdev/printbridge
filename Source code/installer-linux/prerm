@@ -1,0 +1,26 @@
+#!/bin/sh
+# Runs (as root) before the files are removed or replaced. See build-deb.sh.
+set -e
+APP=/opt/printbridge/PrintBridge
+
+case "$1" in
+  upgrade)
+    # The new version is started again by its own postinst.
+    systemctl stop printbridge.service >/dev/null 2>&1 || true
+    ;;
+  remove|deconfigure)
+    systemctl stop printbridge.service >/dev/null 2>&1 || true
+    systemctl disable printbridge.service >/dev/null 2>&1 || true
+    # This computer's power settings go back to how they were before PrintBridge,
+    # and the "PrintBridge" printer is removed. LibreOffice stays ("1"): it is an
+    # ordinary package now, removed with apt like any other if it isn't wanted.
+    "$APP" restore-power >/dev/null 2>&1 || true
+    "$APP" before-uninstall 1 >/dev/null 2>&1 || true
+    if [ -f /var/lib/printbridge/ufw-opened ] && command -v ufw >/dev/null 2>&1; then
+      ufw delete allow 3000/tcp >/dev/null 2>&1 || true
+      ufw delete allow 39276/udp >/dev/null 2>&1 || true
+      rm -f /var/lib/printbridge/ufw-opened
+    fi
+    ;;
+esac
+exit 0

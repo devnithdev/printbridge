@@ -1,0 +1,19 @@
+[Unit]
+Description=PrintBridge - office printing from any phone or computer
+Documentation=https://devnithdev.github.io/printbridge-updates/
+# CUPS (the printing system) and the network come first.
+After=network-online.target cups.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/printbridge/PrintBridge start
+# Started again only after a crash: a normal stop ("Restart PrintBridge",
+# an update) is left to whoever stopped it.
+Restart=on-failure
+RestartSec=5
+# printer status is read from CUPS's English wording
+Environment=LC_ALL=C
+WorkingDirectory=/opt/printbridge
+
+[Install]
+WantedBy=multi-user.target

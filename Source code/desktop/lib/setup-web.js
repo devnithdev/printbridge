@@ -596,6 +596,7 @@ function wait(ms) {
 // somewhere to open. /dev/console is owned by whoever is signed in there;
 // "root" (or not being able to ask at all) means nobody is.
 function hasConsoleUser() {
+  if (require("./paths").IS_LINUX) return !!require("./win").consoleUser();
   try {
     const { execFileSync } = require("child_process");
     const owner = execFileSync("stat", ["-f%Su", "/dev/console"], { timeout: 5000 }).toString().trim();

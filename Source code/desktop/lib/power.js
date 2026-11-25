@@ -8,12 +8,14 @@
 //                  settings directly; this only saves/restores)
 //   power.mac.js   macOS   - pmset (also applies the new settings, since
 //                  there's no installer script to do it inline)
+//   power.linux.js Linux   - systemd (sleep targets, logind's lid setting)
 
 const P = require("./paths");
 
 function impl() {
   if (P.IS_WINDOWS) return require("./power.win");
   if (P.IS_MAC) return require("./power.mac");
+  if (P.IS_LINUX) return require("./power.linux");
   return null;
 }
 

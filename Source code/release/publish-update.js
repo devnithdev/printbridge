@@ -250,9 +250,13 @@ async function sign() {
     say("No published version found yet at " + CONFIG.MANIFEST_URL + " (fine for the first one).");
   }
 
+  // Linux: one .deb per processor.
+  const deb = (arch) => path.join(SRC, "installer-linux", "dist", "PrintBridge-linux-" + arch + ".deb");
   const installers = [
     ["windows", path.join(SRC, "installer", "dist", "PrintBridgeSetup.exe")],
     ["mac", path.join(SRC, "installer-mac", "dist", "PrintBridge.pkg")],
+    ["linux-x64", deb("x64")],
+    ["linux-arm64", deb("arm64")],
   ].filter(([, f]) => fs.existsSync(f) && fs.statSync(f).size > 0);
   if (!installers.length) stop("no installers found. Build first (BUILD-ALL.command), then publish.");
 
@@ -297,7 +301,8 @@ async function sign() {
   fs.writeFileSync(path.join(out, "latest.json.sig"), signature.toString("base64") + "\n");
   say("\nReady to publish, in " + out + ":");
   for (const n of fs.readdirSync(out)) say("  " + n);
-  say("Covers: " + Object.keys(files).join(" and ") + (installers.length < 2 ? "  (only this one was built - the other kind of computer won't update this time)" : ""));
+  const missing = ["windows", "mac", "linux-x64", "linux-arm64"].filter((k) => !files[k]);
+  say("Covers: " + Object.keys(files).join(", ") + (missing.length ? "  (not built: " + missing.join(", ") + " - those computers won't update this time)" : ""));
   return { v, out, repo };
 }
 
@@ -428,7 +433,7 @@ async function upload(info) {
   if (!fs.existsSync(path.join(out, "latest.json.sig"))) stop("nothing signed for " + v + " yet. Run sign first.");
   const manifest = JSON.parse(fs.readFileSync(path.join(out, "latest.json"), "utf8"));
   // Only what belongs in a release (not Finder's .DS_Store and the like).
-  const assets = fs.readdirSync(out).filter((n) => /^(PrintBridge.*\.(pkg|dmg|exe)|latest\.json(\.sig)?)$/.test(n)).map((n) => path.join(out, n));
+  const assets = fs.readdirSync(out).filter((n) => /^(PrintBridge.*\.(pkg|dmg|exe|deb)|latest\.json(\.sig)?)$/.test(n)).map((n) => path.join(out, n));
   if (!repo) {
     say("\nUpload every file in " + out + " so that latest.json and latest.json.sig are at\n  " + CONFIG.MANIFEST_URL + "\n(with the installers next to them).");
     return;

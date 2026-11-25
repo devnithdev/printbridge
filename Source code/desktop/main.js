@@ -395,6 +395,13 @@ async function main() {
       return;
     }
 
+    case "apply-settings": {
+      // Linux silent installs (installer-linux/postinst): the choices were just
+      // saved with "configure"; this adds the printer and applies the power
+      // settings for that role, as the setup page would, without asking.
+      await require("./lib/setup-web").applyCurrentSettings();
+      return;
+    }
     case "setup-wizard": {
       await require("./lib/setup-web").start();
       return;

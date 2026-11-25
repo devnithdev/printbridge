@@ -56,6 +56,7 @@ jobs:
           node t20-printer-settings.js
           node t21-bucket-expiry.js
           node t22-both-sides.js
+          node t23-linux.js
 
   windows:
     name: Windows installer
@@ -107,4 +108,40 @@ jobs:
           path: |
             Source code/installer-mac/dist/PrintBridge.pkg
             Source code/installer-mac/dist/PrintBridge-*.dmg
+          retention-days: 30
+
+  linux:
+    name: Linux installer (${{ matrix.arch }})
+    if: github.event_name != 'pull_request'
+    needs: test
+    strategy:
+      matrix:
+        include:
+          # pkg runs the target's own Node while it builds, so each processor builds on its own kind of computer.
+          - arch: x64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the .deb
+        working-directory: Source code/installer-linux
+        run: chmod +x build-deb.sh ../desktop/build.sh postinst prerm postrm finish-setup.sh && ./build-deb.sh
+      - name: Check the package
+        working-directory: Source code/installer-linux/dist
+        run: |
+          dpkg-deb --info PrintBridge-linux-*.deb
+          dpkg-deb --contents PrintBridge-linux-*.deb
+      - name: Version
+        id: v
+        run: |
+          echo "version=$(node -p "require('./Source code/desktop/lib/version.js').VERSION")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrintBridge-${{ steps.v.outputs.version }}-linux-${{ matrix.arch }}
+          path: Source code/installer-linux/dist/PrintBridge-linux-*.deb
           retention-days: 30

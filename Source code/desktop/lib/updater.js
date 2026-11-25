@@ -58,6 +58,8 @@ const log = logger("updates");
 const UPDATE_TASK = "Office Printing Update"; // Windows: the task that runs the runner
 const UPDATE_LABEL = "com.printbridge.update"; // macOS: the same, as a launchd job
 const UPDATE_PLIST = "/Library/LaunchDaemons/" + UPDATE_LABEL + ".plist";
+const LINUX_UPDATE_UNIT = "printbridge-update"; // Linux: a temporary unit (systemd-run), gone when it ends
+const LINUX_SERVICE = "printbridge.service"; // Linux: the background program (installer-linux/)
 const SERVICE_LABEL = "com.printbridge.service";
 const SERVICE_PLIST = "/Library/LaunchDaemons/" + SERVICE_LABEL + ".plist";
 
@@ -90,8 +92,13 @@ function platformKey() {
   if (process.env.OP_UPDATE_PLATFORM) return process.env.OP_UPDATE_PLATFORM;
   if (P.IS_WINDOWS) return "windows";
   if (P.IS_MAC) return "mac";
+  // Linux: one .deb per kind of processor, so the key says which.
+  if (P.IS_LINUX) return "linux-" + (os.arch() === "arm64" ? "arm64" : "x64");
   return os.platform();
 }
+
+// The .deb's own name for the processor (Debian's words, not Node's).
+const debArch = () => (platformKey() === "linux-arm64" ? "arm64" : "amd64");
 
 // --- versions and signatures ----------------------------------------------
 
@@ -240,6 +247,7 @@ function sha256OfFile(file) {
 function installerName(version) {
   if (platformKey() === "windows") return "PrintBridgeSetup-" + version + ".exe";
   if (platformKey() === "mac") return "PrintBridge-" + version + ".pkg";
+  if (platformKey().startsWith("linux")) return "printbridge_" + version + "_" + debArch() + ".deb";
   return "installer-" + version;
 }
 
@@ -261,7 +269,7 @@ async function ensureDownloaded(version, entry) {
   fs.renameSync(part, file);
   // Installers for any other version are no longer needed.
   for (const n of fs.readdirSync(dir)) {
-    if (n !== path.basename(file) && /^(PrintBridgeSetup-.*\.exe|PrintBridge-.*\.pkg|installer-.*)$/.test(n)) {
+    if (n !== path.basename(file) && /^(PrintBridgeSetup-.*\.exe|PrintBridge-.*\.pkg|printbridge_.*\.deb|installer-.*)$/.test(n)) {
       try { fs.rmSync(path.join(dir, n), { force: true }); } catch (err) { /* next time */ }
     }
   }
@@ -287,7 +295,7 @@ function whyOff(mode) {
   if (process.env.OP_UPDATE_TEST === "1") return "";
   if (!P.IS_PACKAGED) return "not-installed";
   if (P.IS_WINDOWS) return mode === "service" ? "" : "not-system";
-  if (P.IS_MAC) return typeof process.getuid === "function" && process.getuid() === 0 ? "" : "not-system";
+  if (P.IS_MAC || P.IS_LINUX) return typeof process.getuid === "function" && process.getuid() === 0 ? "" : "not-system";
   return "not-supported";
 }
 
@@ -451,6 +459,16 @@ async function launchRunner(plan) {
     fs.writeFileSync(UPDATE_PLIST, runnerPlist(runner, dir), { mode: 0o644 });
     const r = await run("/bin/launchctl", ["bootstrap", "system", UPDATE_PLIST]);
     if (!r.ok) log.line("Couldn't start the update job: " + r.out.trim());
+    return r.ok;
+  }
+  if (P.IS_LINUX && P.IS_PACKAGED) {
+    // A temporary systemd unit of its own: the .deb's install stops
+    // printbridge.service, and systemd stops everything started from inside
+    // that service with it - this runner included, if it were started there.
+    await run("systemctl", ["reset-failed", LINUX_UPDATE_UNIT]);
+    const r = await run("systemd-run", ["--unit=" + LINUX_UPDATE_UNIT, "--collect", "--quiet",
+      "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LC_ALL=C", runner, "apply-update", dir]);
+    if (!r.ok) log.line("Couldn't start the update runner: " + r.out.trim());
     return r.ok;
   }
   // Tests (and anywhere else): a detached copy of this program.
@@ -758,6 +776,11 @@ function installCommand(plan) {
   }
   if (plan.platform === "windows") return { cmd: plan.file, args: ["/S", "/UPDATE=1"] };
   if (plan.platform === "mac") return { cmd: "/usr/sbin/installer", args: ["-pkg", plan.file, "-target", "/"] };
+  // apt rather than dpkg, so anything new the package needs comes too; it
+  // waits for another install (Software Updater, say) to finish first.
+  if (String(plan.platform).startsWith("linux")) {
+    return { cmd: "apt-get", args: ["-o", "DPkg::Lock::Timeout=600", "install", "-y", "--allow-downgrades", plan.file] };
+  }
   throw new Error("no installer command for " + plan.platform);
 }
 
@@ -796,6 +819,13 @@ async function restorePrevious(plan, backup) {
     let copied = false;
     try { fs.copyFileSync(backup, target); fs.chmodSync(target, 0o755); copied = true; } catch (err) { log.line("Couldn't put the previous program back: " + err.message); }
     if (fs.existsSync(SERVICE_PLIST)) await run("/bin/launchctl", ["bootstrap", "system", SERVICE_PLIST]);
+    return copied;
+  }
+  if (String(plan.platform).startsWith("linux") && P.IS_LINUX) {
+    await run("systemctl", ["stop", LINUX_SERVICE]);
+    let copied = false;
+    try { fs.copyFileSync(backup, target); fs.chmodSync(target, 0o755); copied = true; } catch (err) { log.line("Couldn't put the previous program back: " + err.message); }
+    await run("systemctl", ["start", LINUX_SERVICE]);
     return copied;
   }
   // Tests: put the file back, then whatever restarts the stand-in.
@@ -917,6 +947,6 @@ function report() {
 
 module.exports = {
   spreadText,
-  start, applyUpdate, isInstalling, report, compareVersions, signatureMatches, fetchManifest, updateDir, updateNowOutcome, readState,
+  start, applyUpdate, isInstalling, report, platformKey, installerName, compareVersions, signatureMatches, fetchManifest, updateDir, updateNowOutcome, readState,
   UPDATE_TASK, UPDATE_LABEL, UPDATE_PLIST,
 };

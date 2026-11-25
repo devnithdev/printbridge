@@ -63,7 +63,7 @@ New behaviour should come with a test. The existing tests are plain Node.js scri
 | `server/` | The printing website and queue, run by the main computer. The page itself is in `server/public/`. |
 | `agent/` | Shares a computer's printers and carries out print jobs. |
 | `desktop/` | The background program on every computer: startup, status page, Mac setup and automatic updates. |
-| `installer/`, `installer-mac/` | The Windows and Mac installers. |
+| `installer/`, `installer-mac/`, `installer-linux/` | The Windows and Mac installers and the Linux package. |
 | `relay/` | Optional Cloudflare Worker for printing from outside the office. |
 | `release/` | Version numbers, signing and publishing. |
 | `tests/` | The automated tests. |

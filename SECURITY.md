@@ -9,7 +9,7 @@ Please **don't** put the details in a public issue. [Report it privately](https:
 Helpful to include:
 - what someone could do, and from where (the office network, the internet, another account on the same computer)
 - the steps to show it
-- the PrintBridge version ("Check PrintBridge" shows it) and Windows or Mac
+- the PrintBridge version ("Check PrintBridge" shows it) and Windows, Mac or Linux
 
 You'll get an answer as soon as possible, and credit in the release notes if you'd like it.
 

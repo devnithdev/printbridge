@@ -12,7 +12,7 @@
 //              .250), where routers rarely hand addresses out - checking that
 //              nothing answers on it.
 //   apply()    sets it (Windows: PowerShell's network commands; macOS:
-//              networksetup), then checks the router still answers. If it
+//              networksetup; Linux: NetworkManager's nmcli), then checks the router still answers. If it
 //              doesn't within about half a minute, the change is undone
 //              (back to automatic), so this can never leave the computer
 //              off the network.
@@ -104,7 +104,10 @@ async function answers(ip) {
     const r = await run("ping.exe", ["-n", "1", "-w", "700", ip], 5000);
     return /TTL=/i.test(r.stdout);
   }
-  const r = await run("/sbin/ping", ["-c", "1", "-t", "1", ip], 5000);
+  // (Linux's ping takes the wait as -W; on a Mac -t is the wait.)
+  const r = P.IS_LINUX
+    ? await run("ping", ["-c", "1", "-W", "1", ip], 5000)
+    : await run("/sbin/ping", ["-c", "1", "-t", "1", ip], 5000);
   return r.ok;
 }
 
@@ -173,6 +176,40 @@ function parseRoute(text) {
   };
 }
 
+// Linux: `ip -4 route show default` -> "default via 192.168.1.1 dev wlp2s0 proto dhcp metric 600".
+function parseIpRoute(text) {
+  const line = String(text || "").split(/\r?\n/).find((l) => /^default\s/.test(l.trim())) || "";
+  return {
+    gateway: (/\bvia\s+(\S+)/.exec(line) || [])[1] || "",
+    device: (/\bdev\s+(\S+)/.exec(line) || [])[1] || "",
+  };
+}
+
+// Linux, through NetworkManager (what Ubuntu, Mint and Raspberry Pi OS's
+// desktops use). A computer without it (a server set up with netplan or
+// systemd-networkd) answers "not found", so nothing is offered or changed.
+async function detectLinux() {
+  const route = parseIpRoute((await run("ip", ["-4", "route", "show", "default"])).stdout);
+  if (!route.device || !isIPv4(route.gateway)) return { found: false };
+  const entry = (os.networkInterfaces()[route.device] || []).find((e) => (e.family === "IPv4" || e.family === 4) && !e.internal);
+  if (!entry) return { found: false };
+  const dev = await run("nmcli", ["-t", "-g", "GENERAL.CONNECTION,GENERAL.TYPE", "device", "show", route.device]);
+  if (!dev.ok) return { found: false };
+  const [connection, type] = dev.stdout.split(/\r?\n/).map((l) => l.trim());
+  if (!connection || connection === "--") return { found: false };
+  const con = await run("nmcli", ["-t", "-g", "ipv4.method,ipv4.dns", "connection", "show", connection]);
+  const [method, conDns] = con.stdout.split(/\r?\n/).map((l) => l.trim());
+  let dns = String(conDns || "").split(/[\s,|]+/).filter(isIPv4);
+  if (!dns.length) dns = (await run("nmcli", ["-t", "-g", "IP4.DNS", "device", "show", route.device])).stdout.split(/[\s,|]+/).filter(isIPv4);
+  const prefix = prefixOf(entry.netmask);
+  if (!(prefix > 0 && prefix < 31)) return { found: false };
+  return {
+    found: true, platform: "linux", device: route.device, service: connection, adapter: connection,
+    wifi: /wifi|wireless/i.test(type || ""), address: entry.address, prefix, mask: maskText(prefix),
+    gateway: route.gateway, dns, dhcp: method !== "manual",
+  };
+}
+
 async function detectMac() {
   const route = parseRoute((await run("/sbin/route", ["-n", "get", "default"])).stdout);
   if (!route.device || !isIPv4(route.gateway)) return { found: false };
@@ -198,6 +235,7 @@ async function detect() {
   try {
     if (P.IS_WINDOWS) info = parseWindows((await ps(WIN_DETECT)).stdout);
     else if (P.IS_MAC) info = await detectMac();
+    else if (P.IS_LINUX) info = await detectLinux();
   } catch (err) { info = { found: false }; }
   const rec = P.readRecord().fixedAddress;
   info.ours = !!(info.found && rec && rec.address === info.address && !info.dhcp);
@@ -211,7 +249,9 @@ async function suggest(info) {
   for (let i = 0; i < list.length && !free.length; i += 8) {
     const batch = list.slice(i, i + 8);
     const busy = await Promise.all(batch.map(answers));
-    const arp = parseArp((await run(P.IS_WINDOWS ? "arp.exe" : "/usr/sbin/arp", ["-a", ...(P.IS_WINDOWS ? [] : ["-n"])], 8000)).stdout);
+    // (Linux: `ip neigh`, since the old arp tool isn't installed on Ubuntu.)
+    const arp = parseArp((P.IS_LINUX ? await run("ip", ["neigh", "show"], 8000)
+      : await run(P.IS_WINDOWS ? "arp.exe" : "/usr/sbin/arp", ["-a", ...(P.IS_WINDOWS ? [] : ["-n"])], 8000)).stdout);
     batch.forEach((a, k) => { if (!busy[k] && !arp.has(a)) free.push(a); });
   }
   return free[0] || "";
@@ -233,6 +273,12 @@ Set-DnsClientServerAddress -InterfaceIndex $i -ServerAddresses @(${dns.map(psq).
 'ok'`);
     return { ok: r.ok && /ok/.test(r.stdout), detail: (r.stderr || r.stdout).trim().split(/\r?\n/).slice(-2).join(" ") };
   }
+  if (P.IS_LINUX) {
+    const m = await run("nmcli", ["connection", "modify", info.service, "ipv4.method", "manual",
+      "ipv4.addresses", address + "/" + parseInt(info.prefix, 10), "ipv4.gateway", info.gateway, "ipv4.dns", dns.join(" ")]);
+    const up = m.ok ? await run("nmcli", ["connection", "up", info.service], 60000) : m;
+    return { ok: m.ok && up.ok, detail: (up.stderr || up.stdout || m.stderr || "").trim() };
+  }
   const a = await run("/usr/sbin/networksetup", ["-setmanual", info.service, address, info.mask, info.gateway]);
   const b = await run("/usr/sbin/networksetup", ["-setdnsservers", info.service, ...dns]);
   return { ok: a.ok && b.ok, detail: (a.stderr || a.stdout || b.stderr).trim() };
@@ -252,6 +298,12 @@ Set-DnsClientServerAddress -InterfaceIndex $i -ResetServerAddresses
 ipconfig /renew | Out-Null
 if ((Get-NetIPInterface -InterfaceIndex $i -AddressFamily IPv4).Dhcp -eq 'Enabled') { 'ok' }`);
     return r.ok && /ok/.test(r.stdout);
+  }
+  if (P.IS_LINUX) {
+    const m = await run("nmcli", ["connection", "modify", where.service, "ipv4.method", "auto",
+      "ipv4.addresses", "", "ipv4.gateway", "", "ipv4.dns", ""]);
+    const up = m.ok ? await run("nmcli", ["connection", "up", where.service], 60000) : m;
+    return m.ok && up.ok;
   }
   const a = await run("/usr/sbin/networksetup", ["-setdhcp", where.service]);
   await run("/usr/sbin/networksetup", ["-setdnsservers", where.service, "Empty"]);
@@ -320,4 +372,4 @@ async function restore() {
   return { ok, message: ok ? "This computer's network address is automatic again." : "Couldn't set the network address back to automatic; do it in the network settings." };
 }
 
-module.exports = { detect, suggest, apply, restore, problemWith, candidates, parseWindows, parseServiceOrder, parseRoute, parseArp, isIPv4, prefixOf, maskText };
+module.exports = { detect, suggest, apply, restore, problemWith, candidates, parseWindows, parseServiceOrder, parseRoute, parseIpRoute, parseArp, isIPv4, prefixOf, maskText };

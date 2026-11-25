@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds PrintBridge for Windows and Mac, start to finish.
+# Builds PrintBridge for Windows and Mac, start to finish. (The Linux .deb
+# packages are built on GitHub, or with installer-linux/build-deb.sh on Linux.)
 #
 # At the end the finished installers (PrintBridgeSetup.exe, PrintBridge.pkg and
 # PrintBridge-<version>.dmg) are saved in a BRAND NEW folder beside this repository

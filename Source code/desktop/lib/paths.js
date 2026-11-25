@@ -34,6 +34,7 @@ const path = require("path");
 
 const IS_WINDOWS = os.platform() === "win32";
 const IS_MAC = os.platform() === "darwin";
+const IS_LINUX = os.platform() === "linux";
 const IS_PACKAGED = !!process.pkg;
 
 const INSTALL_DIR = IS_PACKAGED ? path.dirname(process.execPath) : path.join(__dirname, "..");
@@ -44,6 +45,8 @@ const DATA_DIR =
     ? path.join(process.env.ProgramData || process.env.PROGRAMDATA || "C:\\ProgramData", "Office Printing")
     : IS_MAC
     ? "/Library/Application Support/PrintBridge/data"
+    : IS_LINUX
+    ? "/var/lib/printbridge" // the program itself is in /opt/printbridge (installer-linux/)
     : path.join(os.homedir(), ".office-printing"));
 
 const P = {
@@ -65,6 +68,7 @@ const P = {
   ENTRY: process.argv[1],
   IS_WINDOWS,
   IS_MAC,
+  IS_LINUX,
   IS_PACKAGED,
   PORT: 3000,
   LOCK_PORT: parseInt(process.env.OP_LOCK_PORT, 10) || 39271,

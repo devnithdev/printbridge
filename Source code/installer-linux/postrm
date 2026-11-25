@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs (as root) after the files are gone. "apt remove" keeps this computer's
+# settings (so installing again carries on as before); "apt purge" removes them.
+set -e
+case "$1" in
+  remove|purge)
+    # Downloads and the update runner, made while it ran (not part of the package).
+    rm -rf /opt/printbridge/updates
+    rmdir /opt/printbridge 2>/dev/null || true
+    ;;
+esac
+case "$1" in
+  purge)
+    rm -rf /var/lib/printbridge
+    rm -f /etc/systemd/logind.conf.d/printbridge.conf
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    ;;
+  remove)
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    ;;
+esac
+exit 0

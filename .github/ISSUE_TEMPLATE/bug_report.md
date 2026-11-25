@@ -15,7 +15,7 @@ labels: bug
 - [ ] A computer that only prints
 - [ ] A phone or tablet (which one?)
 
-**Windows or Mac, and which version?**
+**Windows, Mac or Linux, and which version?**
 
 **PrintBridge version** (open "Check PrintBridge" from the Start menu on Windows, or the PrintBridge folder in Applications on a Mac; it shows the version number):
 

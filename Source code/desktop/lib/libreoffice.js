@@ -22,12 +22,27 @@ const progress = require("./progress");
 const SITE = process.env.OP_TEST_LO_SITE || "https://download.documentfoundation.org/libreoffice/stable/";
 const KNOWN_GOOD_VERSION = "26.8.0"; // used if the list of versions can't be read
 const MAC_APP = "/Applications/LibreOffice.app";
+// Linux: the parts PrintBridge needs (Word, Excel, PowerPoint), from the
+// distribution's own packages - smaller than all of LibreOffice and kept
+// up to date with the rest of the computer.
+const LINUX_PACKAGES = ["libreoffice-writer", "libreoffice-calc", "libreoffice-impress"];
+const LINUX_PLACES = ["/usr/bin/soffice", "/usr/bin/libreoffice", "/usr/lib/libreoffice/program/soffice", "/snap/bin/libreoffice"];
 
 function findSoffice() {
   if (process.env.OP_TEST_SOFFICE && fs.existsSync(process.env.OP_TEST_SOFFICE)) return process.env.OP_TEST_SOFFICE;
   if (P.IS_MAC) {
     const candidate = path.join(MAC_APP, "Contents", "MacOS", "soffice");
     return fs.existsSync(candidate) ? candidate : null;
+  }
+  if (P.IS_LINUX) {
+    const opt = (() => {
+      try {
+        return fs.readdirSync("/opt").filter((n) => /^libreoffice/i.test(n)).map((n) => path.join("/opt", n, "program", "soffice"));
+      } catch (err) {
+        return [];
+      }
+    })();
+    return LINUX_PLACES.concat(opt).find((c) => fs.existsSync(c)) || null;
   }
   const places = [
     process.env.ProgramFiles,
@@ -123,7 +138,18 @@ async function download(url, target) {
   }
 }
 
+async function installWithApt() {
+  progress.sub("libreoffice", 0.05, "Installing LibreOffice (Word, Excel, PowerPoint)...");
+  const env = Object.assign({}, process.env, { DEBIAN_FRONTEND: "noninteractive" });
+  // Can't run while another install is going on (this one included, when it
+  // is called from the .deb's own setup step): it waits up to 10 minutes for the lock.
+  const result = await run("apt-get", ["-o", "DPkg::Lock::Timeout=600", "install", "-y", "--no-install-recommends"].concat(LINUX_PACKAGES),
+    { env, timeout: 45 * 60 * 1000 });
+  if (!result.ok) throw new Error("apt-get could not install it (" + (result.stderr || result.stdout || "").trim().split(/\r?\n/).pop() + ").");
+}
+
 async function installFromWebsite() {
+  if (P.IS_LINUX) return installWithApt();
   let version = KNOWN_GOOD_VERSION;
   progress.sub("libreoffice", 0.01, "Looking for the newest LibreOffice...");
   try {
@@ -232,6 +258,10 @@ async function installedElsewhere() {
     const r = await run("mdfind", ['kMDItemCFBundleIdentifier == "org.libreoffice.script"'], { timeout: 30000 });
     return r.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length > 0;
   }
+  if (P.IS_LINUX) {
+    const r = await run("dpkg-query", ["-W", "-f=${Status}", "libreoffice-core"]);
+    return /install ok installed/.test(r.stdout);
+  }
   if (!P.IS_WINDOWS) return false;
   const script = [
     "Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',",
@@ -286,6 +316,12 @@ async function removeIfInstalledBySetup() {
       return "LibreOffice couldn't be removed (" + err.message + "). Remove it from the Applications folder if it is no longer wanted.";
     }
     return findSoffice() ? "LibreOffice is still there; remove it from the Applications folder if it is no longer wanted." : "Removed LibreOffice.";
+  }
+  if (P.IS_LINUX) {
+    console.log("Removing LibreOffice (Setup installed it for printing Word and Excel files)...");
+    const r = await run("apt-get", ["-o", "DPkg::Lock::Timeout=600", "remove", "-y"].concat(LINUX_PACKAGES),
+      { env: Object.assign({}, process.env, { DEBIAN_FRONTEND: "noninteractive" }), timeout: 30 * 60 * 1000 });
+    return r.ok ? "Removed LibreOffice." : "LibreOffice couldn't be removed; remove it with: sudo apt remove " + LINUX_PACKAGES.join(" ");
   }
   if (!P.IS_WINDOWS) return "";
   console.log("Removing LibreOffice (Setup installed it for printing Word and Excel files). This takes a minute or two...");

@@ -4,8 +4,9 @@
 // This file only picks between the two real implementations:
 //   vprinter.win.js   Windows - a printer using the "Microsoft Print to
 //                     PDF" driver Windows already has, writing to one file
-//   vprinter.mac.js   macOS   - a CUPS printer whose "address" is this
-//                     computer, which listens for each printout
+//   vprinter.mac.js   macOS and Linux - a CUPS printer whose "address" is
+//                     this computer, which listens for each printout (both
+//                     use CUPS, so one file serves both)
 // Both end up putting each printout in the same place (printout.js's
 // portPath()), which the background program picks up straight away (see
 // outbox.js) and opens the print page with, where the person checks the
@@ -19,7 +20,7 @@ const { PORT_FILE_NAME, portPath, cleanJobName } = require("./printout");
 // wants portPath() - without pulling in a half that assumes the OS it is on.
 function impl() {
   if (P.IS_WINDOWS) return require("./vprinter.win");
-  if (P.IS_MAC) return require("./vprinter.mac");
+  if (P.IS_MAC || P.IS_LINUX) return require("./vprinter.mac");
   return null;
 }
 

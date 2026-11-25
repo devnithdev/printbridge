@@ -81,6 +81,12 @@ async function restart() {
       if (b.ok) return;
     }
   }
+  // On Linux the background program belongs to systemd (printbridge.service,
+  // see installer-linux/), so systemd restarts it - never a loose copy beside it.
+  if (P.IS_LINUX && typeof process.getuid === "function" && process.getuid() === 0) {
+    const r = await run("systemctl", ["restart", "printbridge.service"]);
+    if (r.ok) return;
+  }
   // On Windows the background parts may run as the startup task, under
   // Windows' own system account, which someone signed in can't stop - so
   // each running group is asked to restart its own parts. Anything that

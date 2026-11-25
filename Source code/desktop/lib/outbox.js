@@ -315,7 +315,7 @@ function esc(text) {
 }
 
 // Where "Check PrintBridge" is on this computer (the same words check.js uses).
-const WHERE_SHORTCUTS = P.IS_MAC ? "the &quot;" + esc(B.NAME) + "&quot; folder in Applications" : "the Start menu";
+const WHERE_SHORTCUTS = P.IS_MAC ? "the &quot;" + esc(B.NAME) + "&quot; folder in Applications" : P.IS_LINUX ? "the app menu" : "the Start menu";
 
 function showProblem(name, kept, reason, refused) {
   // One file per printout. When the main computer is off and several
@@ -341,8 +341,7 @@ ${kept ? `<p>A copy was kept here for a week, in case you need it:<br><code>${es
 <p class="credit">${esc(B.NAME)} &middot; ${B.CREDIT_HTML}</p>
 </main></body></html>`;
   try {
-    fs.writeFileSync(file, html, { flag: "wx" });
-    openInBrowser(file);
+    require("./win").openPage(html, file);
   } catch (err) {
     /* nothing more to do */
   }

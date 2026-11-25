@@ -51,10 +51,46 @@ function jsonList(text) {
   }
 }
 
+// Linux: the person at the screen is the active graphical login session.
+// `blocks` is the output of `loginctl show-session <id> -p ...` for each
+// session, one "Key=value" list per session. Kept separate so it can be tested.
+function pickConsoleSession(blocks) {
+  for (const text of blocks) {
+    const v = {};
+    for (const line of String(text || "").split(/\r?\n/)) {
+      const m = line.match(/^(\w+)=(.*)$/);
+      if (m) v[m[1]] = m[2].trim();
+    }
+    if (v.Active === "yes" && /^(x11|wayland|mir)$/.test(v.Type || "") && (v.Class || "user") === "user" &&
+        v.Name && v.Name !== "root" && /^\d+$/.test(v.User || "")) {
+      return { name: v.Name, uid: v.User };
+    }
+  }
+  return null;
+}
+
+function linuxConsoleUser() {
+  try {
+    const list = execFileSync("loginctl", ["list-sessions", "--no-legend"], { timeout: 5000 }).toString();
+    const ids = list.split(/\r?\n/).map((l) => l.trim().split(/\s+/)[0]).filter((id) => /^[\w-]+$/.test(id || ""));
+    const blocks = ids.map((id) => {
+      try {
+        return execFileSync("loginctl", ["show-session", id, "-p", "Name", "-p", "User", "-p", "Active", "-p", "Type", "-p", "Class"], { timeout: 5000 }).toString();
+      } catch (err) {
+        return "";
+      }
+    });
+    return pickConsoleSession(blocks);
+  } catch (err) {
+    return null;
+  }
+}
+
 // Who is signed in at the screen right now, and their user number.
-// /dev/console belongs to whoever is signed in there; nobody signed in
-// leaves it owned by root. macOS only.
+// macOS: /dev/console belongs to whoever is signed in there; nobody signed in
+// leaves it owned by root. Linux: the active graphical session (loginctl).
 function consoleUser() {
+  if (P.IS_LINUX) return linuxConsoleUser();
   if (!P.IS_MAC) return null;
   try {
     const name = execFileSync("stat", ["-f%Su", "/dev/console"], { timeout: 5000 }).toString().trim();
@@ -81,7 +117,13 @@ function openInBrowser(target) {
         ? spawn("launchctl", ["asuser", person.uid, "sudo", "-u", person.name, "open", target], { detached: true, stdio: "ignore" })
         : spawn("open", [target], { detached: true, stdio: "ignore" });
     } else {
-      child = spawn("xdg-open", [target], { detached: true, stdio: "ignore" });
+      // Linux: the background program runs as root with no screen of its own,
+      // so the page is opened in the session of the person at the screen
+      // (systemd-run --user gives it their display and desktop).
+      const person = P.IS_LINUX && process.getuid && process.getuid() === 0 ? consoleUser() : null;
+      child = person
+        ? spawn("systemd-run", ["--user", "-M", person.name + "@", "--quiet", "--collect", "xdg-open", target], { detached: true, stdio: "ignore" })
+        : spawn("xdg-open", [target], { detached: true, stdio: "ignore" });
     }
     child.on("error", () => {});
     child.unref();
@@ -113,6 +155,16 @@ function showMessage(title, text) {
       { env, timeout: wait }
     );
   }
+  if (P.IS_LINUX) {
+    // zenity shows a proper window (it comes with Ubuntu's desktop); otherwise
+    // notify-send a notification; otherwise the line the caller printed is all there is.
+    const person = process.getuid && process.getuid() === 0 ? consoleUser() : null;
+    const asPerson = (cmd, args) => person
+      ? run("systemd-run", ["--user", "-M", person.name + "@", "--quiet", "--collect", "--wait", cmd].concat(args), { timeout: wait })
+      : run(cmd, args, { env, timeout: wait });
+    return asPerson("zenity", ["--info", "--no-wrap", "--title", title, "--text", text])
+      .then((r) => (r.ok ? r : asPerson("notify-send", [title, text])));
+  }
   return Promise.resolve({ ok: false });
 }
 
@@ -126,7 +178,8 @@ function lanAddresses() {
     for (const entry of interfaces[name] || []) {
       if (entry.family !== "IPv4" && entry.family !== 4) continue;
       if (entry.internal || entry.address.startsWith("169.254.")) continue;
-      const virtual = /virtual|vethernet|vmware|vbox|wsl|hyper-v|loopback|tailscale|zerotier|vpn|docker/i.test(name);
+      // Also Linux's own: Docker (docker0, br-...), libvirt (virbr), LXD, Podman, container links (veth).
+      const virtual = /virtual|vethernet|vmware|vbox|wsl|hyper-v|loopback|tailscale|zerotier|vpn|docker|virbr|^br-|veth|lxdbr|podman|cni|flannel/i.test(name);
       const office = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(entry.address);
       out.push({ address: entry.address, rank: (virtual ? 2 : 0) + (office ? 0 : 1) });
     }
@@ -134,4 +187,29 @@ function lanAddresses() {
   return out.sort((a, b) => a.rank - b.rank).map((e) => e.address);
 }
 
-module.exports = { run, powershell, jsonList, openInBrowser, lanAddresses, consoleUser, showMessage };
+// Opens a page made on the spot (the Check page, "wasn't printed"). Usually it
+// is saved as a file and opened. On Linux it is served from this computer
+// (127.0.0.1) for a couple of minutes instead: Ubuntu's Firefox is a "snap",
+// which can't open files in /tmp, and the background program has no home
+// folder of its own to put them in. Answers the file or address it used.
+function openPage(html, file) {
+  if (!P.IS_LINUX) {
+    require("fs").writeFileSync(file, html, { flag: "wx" });
+    openInBrowser(file);
+    return file;
+  }
+  const http = require("http");
+  let served = 0;
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(html);
+    // A reload is allowed for a little while; then it is gone.
+    if (++served === 1) setTimeout(() => server.close(), 60 * 1000);
+  });
+  const done = setTimeout(() => server.close(), 2 * 60 * 1000);
+  server.on("close", () => clearTimeout(done));
+  server.listen(0, "127.0.0.1", () => openInBrowser("http://127.0.0.1:" + server.address().port + "/"));
+  return "http://127.0.0.1/";
+}
+
+module.exports = { run, powershell, jsonList, openInBrowser, openPage, lanAddresses, consoleUser, showMessage, pickConsoleSession };

@@ -25,10 +25,11 @@ websites (`fake-web.js`) on spare ports, so nothing else needs to be running.
     node t19-dialogs.js       every pop-up on the print page tells screen readers it is a pop-up, and what it is called
     node t20-printer-settings.js  both sides set by hand, printers marked out of order (and keeping that when they drop out of the list), printer problems (jam, no paper) shown, clearing a queue and removing a computer only on the main computer
     node t21-bucket-expiry.js   the bucket is per device; held files, queued jobs and printouts awaiting approval are thrown away after an hour
+    node t23-linux.js          Linux: who is at the screen, network addresses, printout names from lpq, power settings, the .deb's scripts
     node t22-both-sides.js      both sides: the printer's own default is set for each job, names quoted safely
 
 These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
-the installer) are covered by manual checks on Windows and Mac.
+the installer) are covered by manual checks on Windows, Mac and Linux.
 t4, t5 and t6 need a real network card: on a machine with only
 loopback (some virtual machines) the network question can't be sent and
 t4-t6 fail for that reason alone. t2, t8 and t9 also use the network

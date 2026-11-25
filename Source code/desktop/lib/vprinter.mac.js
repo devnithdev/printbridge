@@ -147,7 +147,7 @@ async function remove() {
   await run("lpadmin", ["-x", name]);
   try { fs.rmSync(PPD_FILE, { force: true }); } catch (err) { /* fine */ }
   return (await exists())
-    ? { ok: false, message: 'Couldn\'t remove the "' + B.NAME + '" printer. Remove it in System Settings, then Printers & Scanners.' }
+    ? { ok: false, message: 'Couldn\'t remove the "' + B.NAME + '" printer. Remove it in ' + (P.IS_LINUX ? "Settings, then Printers." : "System Settings, then Printers & Scanners.") }
     : { ok: true, message: 'Removed the "' + B.NAME + '" printer.' };
 }
 
@@ -183,19 +183,46 @@ function titleFromSpool(id) {
   }
 }
 
+// `lpq` lists "Rank Owner Job File(s) Total Size", e.g.
+//   active  root  5  Budget 2026.xlsx  1024 bytes
+// -> Map { "5" => "Budget 2026.xlsx" }. (Long names are cut short by lpq.)
+function parseLpq(text) {
+  const names = new Map();
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const m = /^\S+\s+\S+\s+(\d+)\s+(.+?)\s+\d+\s+bytes\s*$/.exec(line.trim());
+    if (m) names.set(m[1], m[2]);
+  }
+  return names;
+}
+
 async function activeJobTitle() {
   const record = P.readRecord();
   const name = (record.printer && record.printer.name) || queueName();
-  const r = await run("lpstat", ["-W", "not-completed", "-o", name], { timeout: 10000 });
-  // Lines look like "PrintBridge-7  someone  1024  Sat 26 Sep ..."; the
-  // job number is on the end of the first word. The oldest is the one
-  // being sent now, which is the order lpstat already answers in.
-  for (const line of r.stdout.split(/\r?\n/)) {
-    const first = line.trim().split(/\s+/)[0] || "";
-    const id = first.split("-").pop();
-    if (!/^\d+$/.test(id)) continue;
-    const title = titleFromSpool(id);
-    if (title) return title;
+  // Linux's CUPS writes the job's details file a moment after the printout
+  // starts arriving, so the name is looked for a few times before giving up.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const r = await run("lpstat", ["-W", "not-completed", "-o", name], { timeout: 10000 });
+    // Lines look like "PrintBridge-7  someone  1024  Sat 26 Sep ..."; the
+    // job number is on the end of the first word. The oldest is the one
+    // being sent now, which is the order lpstat already answers in.
+    let jobs = 0;
+    let fromLpq = null; // asked once per look, only if the spool has no name yet
+    for (const line of r.stdout.split(/\r?\n/)) {
+      const first = line.trim().split(/\s+/)[0] || "";
+      const id = first.split("-").pop();
+      if (!/^\d+$/.test(id)) continue;
+      jobs++;
+      let title = titleFromSpool(id);
+      // Linux's CUPS writes that details file only every so often (up to half a
+      // minute later), so the name usually isn't there yet: lpq shows it at once.
+      if (!title) {
+        if (!fromLpq) fromLpq = parseLpq((await run("lpq", ["-P", name], { timeout: 10000 })).stdout);
+        title = cleanJobName(fromLpq.get(id) || "");
+      }
+      if (title) return title;
+    }
+    if (!jobs) return "";
+    await wait(250);
   }
   return "";
 }
@@ -209,12 +236,17 @@ function startCapture(log) {
   let server = null;
 
   const listen = (attempt) => {
-    server = net.createServer((socket) => {
+    // allowHalfOpen: once CUPS has sent the printout, this side stays open until
+    // its name has been read. CUPS counts the job as still printing until the
+    // connection closes, so it is still in CUPS's list to be asked about: a
+    // small printout otherwise finishes before the question can even be asked.
+    server = net.createServer({ allowHalfOpen: true }, (socket) => {
       const temp = portPath() + ".part-" + process.pid + "-" + Date.now();
       const out = fs.createWriteStream(temp);
       // Asked for now, while the job is still CUPS's: by the time the PDF
       // is in place it may already be gone from the spool.
       const title = activeJobTitle().catch(() => "");
+      title.then(() => { try { socket.end(); } catch (err) { /* already closed */ } });
       // A connection that breaks part-way leaves nothing behind.
       const dropTemp = () => { try { fs.rmSync(temp, { force: true }); } catch (err) { /* nothing more to do */ } };
       socket.on("error", () => { try { out.destroy(); } catch (err) { /* going anyway */ } dropTemp(); });
@@ -270,4 +302,4 @@ async function currentJobName() {
   }
 }
 
-module.exports = { add, remove, exists, currentJobName, startCapture, ppdContent, queueName, deviceUri };
+module.exports = { add, remove, exists, currentJobName, startCapture, ppdContent, queueName, deviceUri, parseLpq, activeJobTitle };

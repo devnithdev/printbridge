@@ -80,6 +80,14 @@ async function firewallRuleExists() {
     return apps.stdout.toLowerCase().includes(String(P.INSTALL_DIR).toLowerCase())
       || apps.stdout.toLowerCase().includes(B.NAME.toLowerCase());
   }
+  if (P.IS_LINUX) {
+    // Ubuntu's firewall (ufw) is off unless someone switched it on, and only
+    // root may ask it; Setup opens the ports when it is on.
+    if (!(typeof process.getuid === "function" && process.getuid() === 0)) return true;
+    const ufw = await run("ufw", ["status"]);
+    if (!ufw.ok || !/Status:\s*active/i.test(ufw.stdout)) return true;
+    return /\b3000\/tcp\b[^\n]*ALLOW/i.test(ufw.stdout);
+  }
   if (!P.IS_WINDOWS) return true;
   const r = await run("netsh.exe", ["advfirewall", "firewall", "show", "rule", "name=Office Printing"]);
   return r.ok;
@@ -105,10 +113,12 @@ function minutes(seconds) {
 // separate Setup program to re-run once it's installed - there's a
 // "Reconfigure PrintBridge" item instead (see installer-mac/postinstall
 // and setup-web.js). Two forms, for the two places this reads in a sentence.
-const runSetupAgain = P.IS_MAC ? `open "Reconfigure ${B.NAME}" (in the Applications folder)` : `run ${B.NAME} Setup again`;
-const RunSetupAgain = P.IS_MAC ? `Open "Reconfigure ${B.NAME}" (in the Applications folder)` : `Run ${B.NAME} Setup again`;
+const runSetupAgain = P.IS_MAC ? `open "Reconfigure ${B.NAME}" (in the Applications folder)`
+  : P.IS_LINUX ? `open "Reconfigure ${B.NAME}" (in the app menu)` : `run ${B.NAME} Setup again`;
+const RunSetupAgain = P.IS_MAC ? `Open "Reconfigure ${B.NAME}" (in the Applications folder)`
+  : P.IS_LINUX ? `Open "Reconfigure ${B.NAME}" (in the app menu)` : `Run ${B.NAME} Setup again`;
 // Where the shortcuts to open/check/restart it live.
-const whereShortcuts = P.IS_MAC ? `the "${B.NAME}" folder in Applications` : "the Start menu";
+const whereShortcuts = P.IS_MAC ? `the "${B.NAME}" folder in Applications` : P.IS_LINUX ? `the ${B.NAME} items in the app menu` : "the Start menu";
 
 function ago(ms) {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -200,7 +210,8 @@ async function gather(startIfStopped) {
   // can start it correctly: on Windows always, on macOS only when this is
   // already running as root (which "check" never is when launched from the
   // menu). Otherwise it just says which menu item does start it properly.
-  const canStartHere = !P.IS_MAC || (typeof process.getuid === "function" && process.getuid() === 0);
+  // (Linux is like the Mac: the real program belongs to systemd and runs as root.)
+  const canStartHere = !(P.IS_MAC || P.IS_LINUX) || (typeof process.getuid === "function" && process.getuid() === 0);
   if (!running && startIfStopped && canStartHere) {
     const { startInBackground } = require("./control");
     startInBackground();
@@ -212,7 +223,7 @@ async function gather(startIfStopped) {
     add(true, justStarted ? `${B.NAME} wasn't running, so it has just been started` : `${B.NAME} is running`);
   } else {
     add(false, `${B.NAME} is not running`,
-      P.IS_MAC
+      P.IS_MAC || P.IS_LINUX
         ? `Open ${whereShortcuts} and choose "Restart ${B.NAME}" (it will ask for an administrator password). If this keeps happening, restart the computer.`
         : `Open the Start menu, find ${B.NAME} and choose "Restart ${B.NAME}". ` +
           "If this keeps happening, restart the computer.");
@@ -299,15 +310,20 @@ async function gather(startIfStopped) {
     } catch (err) { /* the other rows still stand */ }
     const soffice = findSoffice();
     add(!!soffice, soffice ? "Word, Excel and PowerPoint files and photos can be printed" : "Word, Excel and PowerPoint files and photos can't be printed yet",
-      soffice ? "" : P.IS_MAC
+      soffice ? "" : P.IS_LINUX
+        ? "PDFs print fine. For the others, install LibreOffice: <code>sudo apt install libreoffice-writer libreoffice-calc libreoffice-impress</code>, " +
+          `or ${runSetupAgain} and choose to install it.`
+        : P.IS_MAC
         ? `PDFs print fine. For the others, ${runSetupAgain} and choose to install LibreOffice ` +
           "(it needs the internet), or install it yourself from libreoffice.org."
         : `PDFs print fine. For the others, run ${B.NAME} Setup again and tick ` +
           "\"Also install LibreOffice\" (it needs the internet), or install LibreOffice from libreoffice.org.");
     const fw = await firewallRuleExists();
-    const fwName = P.IS_MAC ? "the Firewall" : "Windows Firewall";
+    const fwName = P.IS_MAC ? "the Firewall" : P.IS_LINUX ? "the firewall" : "Windows Firewall";
     add(fw, fw ? `Other devices are allowed through ${fwName}` : `${fwName} may be blocking other devices`,
-      fw ? "" : P.IS_MAC
+      fw ? "" : P.IS_LINUX
+        ? "Allow the printing page and the search for it: <code>sudo ufw allow 3000/tcp</code> and <code>sudo ufw allow 39276/udp</code>."
+        : P.IS_MAC
         ? `Open System Settings, then Network, then Firewall Options, and allow incoming connections for ${B.NAME}.`
         : `Run ${B.NAME} Setup again to fix this.`);
   }
@@ -320,7 +336,7 @@ async function gather(startIfStopped) {
         `If it still can't be found, ${runSetupAgain} and type in the address from the wall sign.`);
   }
 
-  if (P.IS_WINDOWS || P.IS_MAC) {
+  if (P.IS_WINDOWS || P.IS_MAC || P.IS_LINUX) {
     const hasPrinter = await require("./vprinter").exists();
     add(hasPrinter,
       hasPrinter ? `The "${B.NAME}" printer is ready` : `The "${B.NAME}" printer is missing`,
@@ -339,7 +355,8 @@ async function gather(startIfStopped) {
     const names = agent.printers || [];
     add(true, "This computer is connected to the printing website as \"" + esc(agent.agentName) + "\"",
       esc(agent.website || ""));
-    const wherePrintersAreAdded = P.IS_MAC ? "System Settings, then Printers &amp; Scanners" : "Windows (Settings, then Printers &amp; scanners)";
+    const wherePrintersAreAdded = P.IS_MAC ? "System Settings, then Printers &amp; Scanners"
+      : P.IS_LINUX ? "Settings, then Printers" : "Windows (Settings, then Printers &amp; scanners)";
     add(names.length > 0,
       names.length ? "Printers shared from this computer: " + names.map(esc).join(", ") : "No printers were found on this computer",
       names.length ? "" : settings.role === "main"
@@ -374,6 +391,12 @@ async function gather(startIfStopped) {
       // the one thing here that shouldn't fail quietly.
       add(null, "This computer's sleep settings couldn't be read",
         "Windows didn't answer, usually because security software blocked it. Check in Settings, then System, then Power, that this computer is set never to sleep.");
+    }
+    if (P.IS_LINUX) {
+      const masked = await run("systemctl", ["is-enabled", "sleep.target", "suspend.target"]);
+      const ok = String(masked.stdout).split(/\s+/).filter(Boolean).every((s) => s === "masked");
+      add(ok, ok ? "This computer won't go to sleep by itself" : "This computer may go to sleep and stop printing",
+        ok ? "" : `${RunSetupAgain} and choose to keep it awake.`);
     }
     const macPower = await macSleepStatus();
     if (macPower) {
@@ -443,8 +466,13 @@ ${logs}
 async function runCheck(options) {
   const report = await gather(!(options && options.noStart));
   const file = path.join(os.tmpdir(), "printbridge-check.html");
+  if (options && options.noOpen) {
+    fs.writeFileSync(file, page(report));
+    return { file, report };
+  }
+  if (P.IS_LINUX) return { file: require("./win").openPage(page(report), file), report };
   fs.writeFileSync(file, page(report));
-  if (!(options && options.noOpen)) openInBrowser(file);
+  openInBrowser(file);
   return { file, report };
 }
 

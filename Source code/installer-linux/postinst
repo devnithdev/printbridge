@@ -1,0 +1,55 @@
+#!/bin/sh
+# Runs (as root) after the files are in place, for a first install and for
+# every update. See build-deb.sh.
+set -e
+APP=/opt/printbridge/PrintBridge
+DATA=/var/lib/printbridge
+
+[ "$1" = "configure" ] || exit 0
+
+mkdir -p "$DATA/logs" "$DATA/website"
+chmod 755 "$DATA" "$DATA/logs"
+# The website's own folder holds the remote printing key and the documents
+# waiting to be printed: root (which runs it) only.
+chmod 700 "$DATA/website"
+
+systemctl daemon-reload >/dev/null 2>&1 || true
+# Starts by itself whenever the computer starts, even with nobody signed in.
+systemctl enable printbridge.service >/dev/null 2>&1 || true
+
+# An update (or the same version again) on a computer that is already set up:
+# keep every setting, check the printer, start the new version.
+if [ -n "$2" ] && [ -f "$DATA/settings.json" ]; then
+  "$APP" add-printer >/dev/null 2>&1 || true
+  systemctl restart printbridge.service >/dev/null 2>&1 || true
+  echo "PrintBridge: updated, every setting kept."
+  exit 0
+fi
+
+# Set up without questions, for installing on many computers at once:
+#   sudo PRINTBRIDGE_ROLE=printer PRINTBRIDGE_NAME="Front desk" apt install ./PrintBridge-linux-x64.deb
+# ROLE is main, printer or client; SERVER is the main computer's address (optional).
+if [ -n "$PRINTBRIDGE_ROLE" ]; then
+  CHOICES="$DATA/choices.txt"
+  {
+    echo "role=$PRINTBRIDGE_ROLE"
+    echo "name=${PRINTBRIDGE_NAME:-}"
+    echo "server=${PRINTBRIDGE_SERVER:-}"
+  } > "$CHOICES"
+  "$APP" configure "$CHOICES" || true
+  rm -f "$CHOICES"
+  # The printer and the power settings for that role, as the setup page would.
+  "$APP" apply-settings >/dev/null 2>&1 || true
+  /opt/printbridge/finish-setup.sh --no-wizard || true
+  exit 0
+fi
+
+# A first install: the setup page opens in the browser of whoever is signed in
+# (or the recommended settings are used if nobody is). It runs on its own,
+# so this install doesn't sit waiting while someone fills it in.
+if systemd-run --unit=printbridge-setup --collect --quiet /opt/printbridge/finish-setup.sh >/dev/null 2>&1; then
+  echo "PrintBridge: installed. The setup page opens in the browser now."
+else
+  /opt/printbridge/finish-setup.sh || true
+fi
+exit 0

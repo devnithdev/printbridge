@@ -11,6 +11,7 @@ One main computer runs the printing page, computers with printers share them, an
 [![Download PrintBridge](https://img.shields.io/badge/%E2%AC%87%20Download%20PrintBridge-Download%20Page-1E6FBF?style=for-the-badge)](https://devnithdev.github.io/printbridge-updates/)
 [![Windows Installer](https://img.shields.io/badge/Windows-PrintBridgeSetup.exe-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridgeSetup.exe)
 [![Mac Installer](https://img.shields.io/badge/macOS-PrintBridge.pkg-21A67B?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridge.pkg)
+[![Linux Package](https://img.shields.io/badge/Linux-.deb-E95420?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridge-linux-x64.deb)
 
 </div>
 
@@ -32,7 +33,7 @@ One main computer runs the printing page, computers with printers share them, an
 
 * **Zero-install mobile printing**: Scan a QR code on the office wall and print directly from Safari, Chrome, or any mobile browser on iPhone, iPad, and Android. No apps or accounts needed.
 * **Google Cloud Print alternative**: Keeps all printing local to your office Wi-Fi network. No cloud subscriptions, external accounts, or documents leaving your building.
-* **Cross-platform**: Seamlessly connects Windows 10/11 and macOS (Apple Silicon & Intel) machines across the local network.
+* **Cross-platform**: Seamlessly connects Windows 10/11, macOS (Apple Silicon & Intel) and Linux (Ubuntu, Debian, Mint, Raspberry Pi OS; Intel/AMD and ARM64) machines across the local network.
 * **Print from desktop apps**: Includes a native **PrintBridge** virtual printer so you can print directly from Microsoft Office, Acrobat, or any software.
 * **Smart print preview & queue**: Page-by-page visual preview, printer cards that show the maker, kind (inkjet, laser, dot matrix, receipt) and colour or black & white, and live queue tracking. A print goes only to the printer you chose.
 * **A bucket for later**: Add files to your own bucket and print them all together when you are ready. The queue goes by the moment you press Print, not by when a file was added. Anything held more than an hour is thrown away.
@@ -48,11 +49,13 @@ One main computer runs the printing page, computers with printers share them, an
 
 ## Download
 
-Get the ready-to-run installer for Windows or Mac from the **[Download Page](https://devnithdev.github.io/printbridge-updates/)** or **[Latest Release](https://github.com/devnithdev/printbridge/releases/latest)**:
+Get the ready-to-run installer for Windows, Mac or Linux from the **[Download Page](https://devnithdev.github.io/printbridge-updates/)** or **[Latest Release](https://github.com/devnithdev/printbridge/releases/latest)**:
 
 | File | For |
 |---|---|
 | **[`PrintBridgeSetup.exe`](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridgeSetup.exe)** | Windows 10 and 11 (64-bit). If SmartScreen appears: *More info → Run anyway*. |
+| **[`PrintBridge-linux-x64.deb`](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridge-linux-x64.deb)** | Linux on Intel/AMD: Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin. Install with `sudo apt install ./PrintBridge-linux-x64.deb`. |
+| **[`PrintBridge-linux-arm64.deb`](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridge-linux-arm64.deb)** | Linux on ARM64: Raspberry Pi 4/5 (Raspberry Pi OS 64-bit) and other ARM boards. |
 | **[`PrintBridge.pkg`](https://github.com/devnithdev/printbridge/releases/latest/download/PrintBridge.pkg)** | Macs (Apple Silicon and Intel). If macOS says it can't be opened: *System Settings → Privacy & Security → Open Anyway*. |
 
 Install the **main computer** first, then the **computers with printers**, then the ones that only print.
@@ -68,10 +71,11 @@ Install the **main computer** first, then the **computers with printers**, then 
 | `Source code/desktop` | The single background program installed on every computer: supervisor, Check page, Mac setup wizard, automatic updates (`lib/updater.js`), and fixed IP setup (`lib/fixip.js`) |
 | `Source code/installer` | Windows Setup installer (NSIS) |
 | `Source code/installer-mac` | macOS `.pkg` and `.dmg` installer scripts |
+| `Source code/installer-linux` | Linux `.deb` package: build script, systemd service, install and remove scripts, app-menu items |
 | `Source code/relay` | Optional Cloudflare Worker drop page for remote printing ("Printing from anywhere") |
 | `Source code/release/publish-update.js` | Key generation, version bumping, release signing, and publishing |
-| `Source code/tests` | Automated test suites (`t1-durable.js` through `t22-both-sides.js`, no t7) |
-| `BUILD-ALL.command` | Builds both the Windows and Mac installers from start to finish on a Mac |
+| `Source code/tests` | Automated test suites (`t1-durable.js` through `t23-linux.js`, no t7) |
+| `BUILD-ALL.command` | Builds both the Windows and Mac installers from start to finish on a Mac (the Linux packages are built on GitHub, or with `installer-linux/build-deb.sh` on Linux) |
 | `PUBLISH-UPDATE.command` | Signs the release manifest and publishes an automatic update |
 
 ---
@@ -99,6 +103,7 @@ node t19-dialogs.js
 node t20-printer-settings.js
 node t21-bucket-expiry.js
 node t22-both-sides.js
+node t23-linux.js
 ```
 
 `tests/README.md` lists every test, including t2, t4, t5, t6, t8 and t9, which look for other computers on the network or take longer, and run before bigger changes. CI leaves them out, and t4, t5 and t6 need a real network card. There is no t7.

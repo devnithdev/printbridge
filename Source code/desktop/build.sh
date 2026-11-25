@@ -4,7 +4,9 @@
 #   ./build.sh --mac               also dist/PrintBridge-x64 and
 #                                   dist/PrintBridge-arm64 (Intel and Apple
 #                                   Silicon - see installer-mac/)
-#   ./build.sh --linux             also dist/office-printing-linux (testing only)
+#   ./build.sh --linux             also dist/PrintBridge-linux-x64 or -arm64, for the
+#                                   processor of the computer building it (see
+#                                   installer-linux/; GitHub builds both)
 #   ./build.sh --mac --no-windows  macOS only, skips the Windows build
 set -e
 # Apple Silicon Macs need Rosetta: pkg runs an Intel (x64) base program while it
@@ -59,7 +61,14 @@ if [ "$WANT_WINDOWS" = "1" ]; then
 fi
 
 if [ "$WANT_LINUX" = "1" ]; then
-  npx --yes pkg@5.8.1 . --targets node16-linux-x64 --output "$HERE/dist/office-printing-linux"
+  # node18 like the Mac. pkg runs the target's own Node while it builds, so each
+  # processor is built on a computer of that kind (GitHub has both).
+  case "$(uname -m)" in
+    aarch64|arm64) LINUX_ARCH=arm64 ;;
+    *) LINUX_ARCH=x64 ;;
+  esac
+  npx --yes pkg@5.8.1 . --targets "node18-linux-$LINUX_ARCH" --output "$HERE/dist/PrintBridge-linux-$LINUX_ARCH"
+  chmod +x "$HERE/dist/PrintBridge-linux-$LINUX_ARCH"
 fi
 
 if [ "$WANT_MAC" = "1" ]; then
