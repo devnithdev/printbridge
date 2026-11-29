@@ -169,4 +169,4 @@ can't wipe them. A Task Scheduler task named "Office Printing" starts
 the background parts when Windows starts.
 
 
-PrintBridge - ☕ by @devnithdev
+PrintBridge - by @devnithdev

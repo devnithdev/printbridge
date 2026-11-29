@@ -96,4 +96,4 @@ program was built and a print job was round-tripped through a test print
 server), and Mac installers have been in use since 4.2.13. Even so, for a new
 version install it on ONE Mac first and print a test page before using it more widely.
 
-PrintBridge - ☕ by @devnithdev
+PrintBridge - by @devnithdev

@@ -50,7 +50,7 @@ SetCompressorDictSize 64
 !define BRAND "PrintBridge"        ; name people see: Setup, shortcuts, Settings > Apps
 !define TAGLINE "Print from any phone or computer to any printer in the office."
 !define COMPANY "Devnith AE"
-!define CREDIT "${U+2615} by @devnithdev"
+!define CREDIT "by @devnithdev"
 !define VERSION "4.2.23"
 !define EXE "OfficePrinting.exe"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficePrinting"

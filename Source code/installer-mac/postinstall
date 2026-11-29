@@ -133,7 +133,7 @@ Update PrintBridge now   Looks for a new version now (new versions install by th
 Reconfigure PrintBridge  Changes what this computer does, its name, or its power behaviour.
 Uninstall PrintBridge    Removes PrintBridge from this computer.
 
-PrintBridge - ☕ by @devnithdev.
+PrintBridge - by @devnithdev.
 EOF
 
 install -m 755 "$SCRIPT_DIR/Uninstall-PrintBridge.command" "$MENU_DIR/Uninstall PrintBridge.command"

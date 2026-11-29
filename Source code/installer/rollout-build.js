@@ -146,7 +146,7 @@ c.push(
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "How to build and roll out", bold: true, size: 56, color: INK })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Making a new version, checking it, publishing it, and setting up office computers", size: 26, color: GREY })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "For version 4.2.9 and later  \u00b7  written 2026-11-05", size: 22, color: GREY })] }),
-  new Paragraph({ spacing: { after: 500 }, children: [new TextRun({ text: "\u2615 by @devnithdev", size: 22, color: GREEN, bold: true })] }),
+  new Paragraph({ spacing: { after: 500 }, children: [new TextRun({ text: "by @devnithdev", size: 22, color: GREEN, bold: true })] }),
   ...box("The short version", [
     "**1.**  Change the code, then raise the version: `node publish-update.js bump 4.3.0`.",
     "**2.**  Run the checks, then build: `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 ./BUILD-ALL.command`.",
@@ -406,7 +406,7 @@ const doc = new Document({
     properties: { page: { size: { width: PAGE_W, height: 16838 }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
     footers: { default: new Footer({ children: [new Paragraph({
       alignment: AlignmentType.CENTER,
-      children: [new TextRun({ text: "PrintBridge \u00b7 how to build and roll out  \u00b7  \u2615 by @devnithdev  \u00b7  page ", color: GREY, size: 18 }), new TextRun({ children: [PageNumber.CURRENT], color: GREY, size: 18 })],
+      children: [new TextRun({ text: "PrintBridge \u00b7 how to build and roll out  \u00b7  by @devnithdev  \u00b7  page ", color: GREY, size: 18 }), new TextRun({ children: [PageNumber.CURRENT], color: GREY, size: 18 })],
     })] }) },
     children: c,
   }],

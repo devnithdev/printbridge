@@ -128,7 +128,7 @@ c.push(
   new Paragraph({ spacing: { after: 200 }, children: [img("printbridge-badge.png", 150, 48)] }),
   new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: "PROPOSAL FOR MANAGEMENT   |   SEPTEMBER 2026", size: 15, color: GREY, characterSpacing: 40 })] }),
   new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: "Print from any device, in seconds", bold: true, size: 44, color: NAVY })] }),
-  new Paragraph({ spacing: { after: 160 }, border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: GREEN, space: 6 } }, children: [new TextRun({ text: "Introducing PrintBridge", size: 22, color: GREY }), new TextRun({ text: "   \u00b7   \u2615 by @devnithdev", size: 18, color: GREEN, bold: true })] }),
+  new Paragraph({ spacing: { after: 160 }, border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: GREEN, space: 6 } }, children: [new TextRun({ text: "Introducing PrintBridge", size: 22, color: GREY }), new TextRun({ text: "   \u00b7   by @devnithdev", size: 18, color: GREEN, bold: true })] }),
   statTiles([
     ["0", "apps to install on phones, tablets or laptops"],
     ["0", "accounts or passwords to create or manage"],
@@ -356,7 +356,7 @@ const doc = new Document({
       border: { top: { style: BorderStyle.SINGLE, size: 4, color: "BFBFBF", space: 4 } },
       tabStops: [{ type: TabStopType.RIGHT, position: W }],
       children: [
-        new TextRun({ text: "PrintBridge  |  Proposal to management  |  \u2615 by @devnithdev", size: 15, color: GREY }),
+        new TextRun({ text: "PrintBridge  |  Proposal to management  |  by @devnithdev", size: 15, color: GREY }),
         new TextRun({ text: "\tPage ", size: 15, color: GREY }),
         new TextRun({ children: [PageNumber.CURRENT], size: 15, color: GREY }),
         new TextRun({ text: " of ", size: 15, color: GREY }),

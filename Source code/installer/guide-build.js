@@ -131,7 +131,7 @@ c.push(
   new Paragraph({ spacing: { before: 0, after: 120 }, children: [new TextRun({ text: "PrintBridge", bold: true, size: 64, color: INK })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "Setup guide", size: 40, color: GREY })] }),
   new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "One installer for every computer  ·  version 4.2", size: 22, color: GREY })] }),
-  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "\u2615 by @devnithdev", size: 22, color: GREEN, bold: true })] }),
+  new Paragraph({ spacing: { after: 600 }, children: [new TextRun({ text: "by @devnithdev", size: 22, color: GREEN, bold: true })] }),
   ...box("The whole setup, in three steps (and one optional fourth)", [
     "**1.**  On the **main computer** (the one that stays on all day), double-click **PrintBridgeSetup.exe** and choose **This is the main computer**.",
     "**2.**  Print the **wall sign** it offers at the end, and put it up where people can see it.",
@@ -443,7 +443,7 @@ const doc = new Document({
     properties: { page: { size: { width: PAGE_W, height: 16838 }, margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
     footers: { default: new Footer({ children: [new Paragraph({
       alignment: AlignmentType.CENTER,
-      children: [new TextRun({ text: "PrintBridge setup guide  \u00b7  \u2615 by @devnithdev  \u00b7  page ", color: GREY, size: 18 }), new TextRun({ children: [PageNumber.CURRENT], color: GREY, size: 18 })],
+      children: [new TextRun({ text: "PrintBridge setup guide  \u00b7  by @devnithdev  \u00b7  page ", color: GREY, size: 18 }), new TextRun({ children: [PageNumber.CURRENT], color: GREY, size: 18 })],
     })] }) },
     children: c,
   }],

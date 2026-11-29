@@ -4,7 +4,7 @@
 
 ### Print from any phone or computer to any printer in the office.
 
-One main computer runs the printing page, computers with printers share them, and everyone else prints from a browser or the **PrintBridge** virtual printer. No app to install on phones, no accounts. ☕ by [@devnithdev](https://github.com/devnithdev).
+One main computer runs the printing page, computers with printers share them, and everyone else prints from a browser or the **PrintBridge** virtual printer. No app to install on phones, no accounts. <img src="devnith-logo.png" width="16" height="16" alt=""> by [@devnithdev](https://github.com/devnithdev).
 
 <br>
 

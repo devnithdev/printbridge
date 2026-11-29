@@ -38,23 +38,6 @@ def printer(d, box, body, paper, line):
         d.line([x0 + 5.5 * u, y0 + yy * u, x1 - 5.5 * u, y0 + yy * u], fill=body, width=max(1, int(u * 0.7)))
 
 
-def cup(d, x, y, h, color):
-    """A small coffee cup (the maker's mark) h pixels tall, top-left at x,y.
-    Returns its width."""
-    u = h / 12.0
-    w = int(round(u * 1.6))
-    # steam
-    for sx in (3.2, 6.0):
-        d.line([x + sx * u, y + 0.3 * u, x + (sx - 0.5) * u, y + 1.3 * u, x + sx * u, y + 2.3 * u], fill=color, width=max(1, int(u * 0.8)))
-    # cup body
-    d.rounded_rectangle([x + 0.6 * u, y + 3.2 * u, x + 8.6 * u, y + 10 * u], radius=u * 2.2, outline=color, width=max(1, int(u * 1.1)))
-    # handle
-    d.arc([x + 7.2 * u, y + 4.4 * u, x + 11 * u, y + 8.2 * u], start=-90, end=90, fill=color, width=max(1, int(u * 1.1)))
-    # saucer
-    d.line([x, y + 11.4 * u, x + 9.4 * u, y + 11.4 * u], fill=color, width=max(1, int(u * 1.1)))
-    return int(11.4 * u)
-
-
 def fitted(d, text, path, start, max_width):
     """The largest font size at or below `start` that fits in max_width."""
     for size in range(start, 7, -1):
@@ -113,14 +96,12 @@ def side():
         lw = d.textlength(line, font=tag_font)
         d.text(((W - lw) / 2, y), line, font=tag_font, fill=BRAND["muted"])
         y += 14
-    # who made it, along the bottom: the coffee cup and "by @devnithdev"
+    # who made it, along the bottom: the devnith logo and "by @devnithdev"
     cr_font = fitted(d, BRAND["credit"], BOLD, 11, W - 2 * margin - 20)
     cw = d.textlength(BRAND["credit"], font=cr_font)
     cup_h = 20
-    # drawn four times larger and scaled down, so the small cup is smooth
-    big = Image.new("RGBA", (cup_h * 4, cup_h * 4), (0, 0, 0, 0))
-    cup(ImageDraw.Draw(big), 2, 2, cup_h * 4 - 4, BRAND["white"] + (255,))
-    small = big.resize((cup_h, cup_h), Image.LANCZOS)
+    # the maker's logo (the cup with sunglasses), scaled down to fit
+    small = Image.open("devnith-logo.png").convert("RGBA").resize((cup_h, cup_h), Image.LANCZOS)
     total = cup_h + 5 + cw
     x = int((W - total) / 2)
     im.paste(small, (x, H - 33), small)
