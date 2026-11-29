@@ -24,6 +24,7 @@ const EMPTY = {
   printers: [],   // { id, agentId, name, capabilities, reportedCapabilities, colorMode, duplexMode, printerType, hidden, updatedAt }
   jobs: [],       // { id, deviceId, label, fileName, printerId, ... }
   helpAlerts: [], // { id, label, message, createdAt, resolved, resolvedAt }
+  itContact: null, // { name, phone, whatsapp, email } - see public/itcontact.js
 };
 
 fs.mkdirSync(DATA_DIR, { recursive: true });

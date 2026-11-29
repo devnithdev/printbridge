@@ -21,8 +21,43 @@ function setPageMessage(text, kind) {
   box.textContent = text;
 }
 
+// The office's IT person (see itcontact.js). Changed on the main computer only.
+const IT_FIELDS = { name: "itName", phone: "itPhone", whatsapp: "itWhatsapp", email: "itEmail" };
+
+function fillItContact(contact) {
+  for (const key in IT_FIELDS) $(IT_FIELDS[key]).value = (contact && contact[key]) || "";
+}
+
+async function loadItContact() {
+  const r = await api("/api/it-contact");
+  fillItContact(r.contact);
+  for (const id of Object.values(IT_FIELDS).concat("itSave")) $(id).disabled = !r.canEdit;
+  $("itElsewhere").hidden = r.canEdit;
+  if (window.location.port) $("itPort").textContent = window.location.port;
+}
+
+$("itForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const note = $("itMessage");
+  const typed = {};
+  for (const key in IT_FIELDS) typed[key] = $(IT_FIELDS[key]).value;
+  $("itSave").disabled = true;
+  try {
+    ItContact.clean(typed); // the same check the website makes, said at once
+    const r = await api("/api/manage/it-contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(typed) });
+    fillItContact(r.contact);
+    note.className = "field-note";
+    note.textContent = r.contact ? "Saved." : "Saved. No IT contact is shown.";
+  } catch (err) {
+    note.className = "field-note error";
+    note.textContent = err.message;
+  } finally {
+    $("itSave").disabled = false;
+  }
+});
+
 (async function start() {
-  await Promise.allSettled([loadWhere(), loadPrinters(), loadComputers()]);
+  await Promise.allSettled([loadWhere(), loadPrinters(), loadComputers(), loadItContact()]);
   setInterval(() => {
     // Not while someone is using a control in the tables: rebuilding would close it.
     const active = document.activeElement;

@@ -14,6 +14,9 @@ const { run, lanAddresses, openInBrowser } = require("./win");
 const { isRunning } = require("./supervisor");
 const { findSoffice } = require("./libreoffice");
 const { VERSION } = require("./version");
+const itContact = require("./itcontact");
+const report_ = require("./report");
+const { lastLines } = report_;
 
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -83,15 +86,6 @@ async function firewallRuleExists() {
   if (!P.IS_WINDOWS) return true;
   const r = await run("netsh.exe", ["advfirewall", "firewall", "show", "rule", "name=Office Printing"]);
   return r.ok;
-}
-
-function lastLines(file, count) {
-  try {
-    const text = fs.readFileSync(file, "utf8");
-    return text.split(/\r?\n/).filter(Boolean).slice(-count).join("\n");
-  } catch (err) {
-    return "(nothing yet)";
-  }
 }
 
 function minutes(seconds) {
@@ -392,9 +386,23 @@ async function gather(startIfStopped) {
   return { settings, rows };
 }
 
-function page(report) {
+// "Save problem report" and the office's IT contact: a box at the top when
+// something is wrong, at the bottom otherwise.
+function helpBox(settings, rows, contact) {
+  const name = report_.fileName();
+  const href = "data:text/plain;charset=utf-8," + encodeURIComponent(report_.build(settings, rows));
+  const save = `<a href="${esc(href)}" download="${esc(name)}">Save problem report</a>`;
+  const about = `Printed file names are hidden in it; computer names, printer names and network addresses are included.`;
+  const message = `${B.NAME} problem on ${os.hostname()} (version ${VERSION}).\nI'm attaching the problem report.`;
+  return `<div class="report"><div class="it"><h2>${contact ? "Send this to IT" : "Problem report"}</h2>
+<p>${contact ? "Save the report first, then attach it to your message." : "Save it and send it to whoever looks after this computer."} ${about}</p>
+<div>${save}</div></div>${itContact.block(contact, message)}</div>`;
+}
+
+function page(report, contact) {
   const { settings, rows } = report;
   const problems = rows.filter((r) => r.ok === false).length;
+  const help = helpBox(settings, rows, contact);
   const icon = (ok) => (ok === true ? "&#10003;" : ok === false ? "!" : "&hellip;");
   const logs = ["office-printing", "website", "printer", "printouts"]
     .concat(["updates"])
@@ -423,6 +431,7 @@ ul { list-style:none; margin:0; padding:0; background:var(--card); border:1px so
 li { display:flex; gap:14px; padding:14px 18px; border-top:1px solid var(--line); }
 li:first-child { border-top:none; }
 .i { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-weight:700; border:2px solid currentColor; }
+${itContact.CSS}
 .ok .i { color:var(--ok); } .bad .i { color:var(--bad); } .wait .i { color:var(--soft); }
 .t { font-weight:600; } .d { color:var(--soft); font-size:15px; margin-top:2px; }
 a { color:inherit; }
@@ -434,9 +443,11 @@ h3 { font-size:14px; margin:18px 0 6px; }
 <h1>${B.NAME}</h1>
 <p class="sub">${esc({ main: "Main computer", printer: "Printer computer", client: "Computer that only prints" }[settings.role])} &middot; ${esc(os.hostname())} &middot; checked ${esc(new Date().toLocaleString())}</p>
 <p class="verdict ${problems ? "bad" : "good"}">${problems ? (problems === 1 ? "One thing needs attention" : problems + " things need attention") : "Everything is working"}</p>
+${problems ? help : ""}
 <ul>
 ${rows.map((r) => `<li class="${r.ok === true ? "ok" : r.ok === false ? "bad" : "wait"}"><span class="i">${icon(r.ok)}</span><div><div class="t">${r.title}</div>${r.detail ? `<div class="d">${r.detail}</div>` : ""}</div></li>`).join("\n")}
 </ul>
+${problems ? "" : help}
 <details><summary>Details for whoever looks after this</summary>
 <p>Settings and logs are in ${esc(P.DATA_DIR)}. Version ${esc(VERSION)}. Updates: ${esc(require("./updater").updateDir())} (updates.log).</p>
 ${logs}
@@ -447,8 +458,9 @@ ${logs}
 
 async function runCheck(options) {
   const report = await gather(!(options && options.noStart));
+  const contact = await require("./outbox").findWebsite(false).then(itContact.refresh).catch(() => itContact.cached());
   const file = path.join(os.tmpdir(), "printbridge-check.html");
-  fs.writeFileSync(file, page(report));
+  fs.writeFileSync(file, page(report, contact));
   if (!(options && options.noOpen)) openInBrowser(file);
   return { file, report };
 }

@@ -27,10 +27,11 @@ const agents = require("./lib/agents");
 const jobs = require("./lib/jobs");
 const convert = require("./lib/convert");
 const help = require("./lib/help");
+const itContact = require("./public/itcontact");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.23";
+const VERSION = "4.2.24";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -87,6 +88,7 @@ app.get("/api/hello", (req, res) => {
   res.json({
     printers: agents.listPrinters(),
     openHelp: help.listOpen(),
+    itContact: db.itContact,
     maxUploadMb: MAX_UPLOAD_MB,
     version: VERSION,
   });
@@ -566,6 +568,26 @@ app.post("/api/help/:id/resolve", (req, res) => {
     return;
   }
   res.json({ ok: true });
+});
+
+// --- the office's IT person -----------------------------------------------
+
+app.get("/api/it-contact", (req, res) => {
+  res.json({ contact: db.itContact, canEdit: fromThisComputer(req) });
+});
+
+// Only on the main computer: otherwise anyone on the network could put their
+// own number where people go for help.
+app.post("/api/manage/it-contact", onlyOnMainComputer, (req, res) => {
+  try {
+    db.itContact = itContact.clean(req.body);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+    return;
+  }
+  save();
+  jobs.broadcastToEveryone("it-contact", { contact: db.itContact });
+  res.json({ contact: db.itContact });
 });
 
 // --- managing printers (open to anyone on the network) --------------------

@@ -7,6 +7,11 @@ let chosenPrinterId = null;
 let maxUploadMb = 50;
 
 const NAME_KEY = "printer-assist-name";
+// The office's IT person, remembered here too: they are needed most when the
+// main computer can't be reached.
+const IT_KEY = "printbridge-it-contact";
+let itContact = null;
+let siteVersion = "";
 
 const $ = (id) => document.getElementById(id);
 
@@ -186,6 +191,7 @@ async function refreshAddress() {
         "\"Refresh address\" there to see its current address (it is also on the sign for the wall).",
         "error"
       );
+      offerIt();
     }
   } finally {
     refreshingAddress = false;
@@ -207,8 +213,12 @@ async function refreshAddress() {
 
   $("nameChip").textContent = myName() || "Set your name";
 
+  try { itContact = ItContact.clean(JSON.parse(localStorage.getItem(IT_KEY))); } catch (err) { itContact = null; }
+
   try {
     const hello = await api("/api/hello");
+    siteVersion = hello.version || "";
+    setItContact(hello.itContact);
     printers = hello.printers || [];
     renderPrinterProblems();
     maxUploadMb = hello.maxUploadMb || 50;
@@ -221,6 +231,7 @@ async function refreshAddress() {
       "or the main computer may have a new address. Press \"Refresh address\" (top of the page) to look for it.",
       "error"
     );
+    offerIt();
   }
   // Remember where the main computer is, for the "Refresh address" button on a day this address stops working.
   api("/api/where").then(rememberAddressesFromWhere).catch(() => {});
@@ -1267,13 +1278,85 @@ function renderPrinterProblems() {
   const box = $("printerProblems");
   if (!box) return;
   const bad = printers.filter((p) => p.online && p.problem);
-  box.hidden = !bad.length;
-  box.innerHTML = bad.map((p) =>
+  const noneWorking = !!itContact && printers.length > 0 && printers.every((p) => p.broken);
+  box.hidden = !bad.length && !noneWorking;
+  box.innerHTML = (noneWorking ? '<div class="printer-problem-row"><strong>No printer is working right now.</strong></div>' : "") + bad.map((p) =>
     '<div class="printer-problem-row"><strong>' + escapeHtml(p.label || p.name) + ":</strong> " + escapeHtml(p.problem) + "</div>"
   ).join("") + (bad.length
     ? '<div class="hint">' + (bad.length > 1 ? "These printers need" : "This printer needs") +
       " fixing at the printer itself; PrintBridge is fine. Printouts for it wait up to 30 minutes, then are cancelled so they don't come out much later.</div>"
     : "");
+  if (itContact && !box.hidden) box.appendChild(itButton());
+}
+
+// --- contact IT -------------------------------------------------------------
+
+function setItContact(contact) {
+  try { itContact = ItContact.clean(contact); } catch (err) { itContact = null; }
+  try {
+    if (itContact) localStorage.setItem(IT_KEY, JSON.stringify(itContact));
+    else localStorage.removeItem(IT_KEY);
+  } catch (err) { /* private mode: it just isn't remembered */ }
+  renderHelpIt();
+}
+
+// What is typed into the message to IT, so they know what they're walking into.
+function problemText() {
+  const bad = printers.filter((p) => p.broken || p.problem || !p.online)
+    .map((p) => (p.label || p.name) + ": " + (p.broken ? "marked out of order" : !p.online ? "offline" : p.problem));
+  return ["PrintBridge problem", "From: " + (myName() || "someone"), $("helpMessage").value.trim()]
+    .concat(bad, siteVersion ? "Version " + siteVersion : "", "Page: " + window.location.origin)
+    .filter(Boolean).join("\n");
+}
+
+function renderHelpIt() {
+  const box = $("helpIt");
+  box.hidden = !itContact;
+  box.textContent = "";
+  if (!itContact) return;
+  const add = (tag, className, text) => {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text || "";
+    box.appendChild(el);
+    return el;
+  };
+  add("h3", "it-title", "Contact IT");
+  // Names and numbers are never run through the page translator.
+  const who = [itContact.name, itContact.phone && "Phone " + itContact.phone,
+    itContact.whatsapp && itContact.whatsapp !== itContact.phone && "WhatsApp " + itContact.whatsapp, itContact.email].filter(Boolean);
+  add("p", "hint it-who notranslate", who.join(" · ")).setAttribute("translate", "no");
+  const row = add("div", "it-actions");
+  for (const link of ItContact.links(itContact, problemText())) {
+    const a = document.createElement("a");
+    a.className = "button secondary";
+    a.href = link.href;
+    a.textContent = link.label;
+    if (link.kind === "whatsapp") { a.target = "_blank"; a.rel = "noopener"; }
+    row.appendChild(a);
+  }
+}
+
+function openHelp() {
+  $("helpFormMessage").className = "modal-message";
+  $("helpFormMessage").textContent = "";
+  $("helpMessage").value = "";
+  renderHelpIt();
+  $("helpModal").hidden = false;
+}
+
+function itButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "it-link";
+  button.textContent = "Contact IT";
+  button.onclick = openHelp;
+  return button;
+}
+
+// Adds "Contact IT" to the message at the top of the page.
+function offerIt() {
+  if (itContact) $("pageMessage").append(" ", itButton());
 }
 
 // --- sending the job -------------------------------------------------------
@@ -1662,12 +1745,8 @@ function setupEscapeToClose() {
 let helpCooldownUntil = 0;
 
 function setupHelpModal() {
-  $("helpBtn").onclick = () => {
-    $("helpFormMessage").className = "modal-message";
-    $("helpFormMessage").textContent = "";
-    $("helpMessage").value = "";
-    $("helpModal").hidden = false;
-  };
+  $("helpBtn").onclick = openHelp;
+  $("helpMessage").addEventListener("input", renderHelpIt);
   $("closeHelp").onclick = () => { $("helpModal").hidden = true; };
   $("helpModal").addEventListener("click", (event) => {
     if (event.target.id === "helpModal") $("helpModal").hidden = true;
@@ -1689,7 +1768,8 @@ async function sendHelpRequest() {
     box.className = "modal-message ok";
     box.textContent = "Asked. Someone should be over shortly.";
     helpCooldownUntil = Date.now() + 60000;
-    setTimeout(() => { $("helpModal").hidden = true; }, 1300);
+    // With an IT contact set it stays open, so they can be called as well.
+    if (!itContact) setTimeout(() => { $("helpModal").hidden = true; }, 1300);
     startHelpCooldown();
   } catch (err) {
     box.className = "modal-message error";
@@ -1936,6 +2016,7 @@ function listenForLiveUpdates() {
     setPageMessage(null);
     loadQueue().catch(() => {});
     loadPrinters().catch(() => {});
+    api("/api/it-contact").then((r) => setItContact(r.contact)).catch(() => {});
     // Calls for help answered or made while the connection was down.
     api("/api/help").then((list) => {
       const open = new Set(list.map((a) => a.id));
@@ -1950,11 +2031,17 @@ function listenForLiveUpdates() {
       // happens when another device has taken over the main computer's old address.
       liveUpdatesBroken = true;
       setPageMessage("Lost the connection to the printing website. Press \"Refresh address\" (top of the page) to look for the main computer again.", "error");
+      offerIt();
       return;
     }
     wasBroken = true;
     setPageMessage("Reconnecting...", "warn");
+    offerIt();
   };
+
+  source.addEventListener("it-contact", (event) => {
+    try { setItContact(JSON.parse(event.data).contact); renderPrinterProblems(); } catch (err) { /* ignore */ }
+  });
 
   source.addEventListener("queue", (event) => {
     try { renderQueue(JSON.parse(event.data)); } catch (err) { /* ignore */ }

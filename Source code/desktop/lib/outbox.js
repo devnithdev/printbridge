@@ -19,6 +19,7 @@ const P = require("./paths");
 const B = require("./brand");
 const T = require("../../agent/lib/theme");
 const vprinter = require("./vprinter");
+const itContact = require("./itcontact");
 const { openInBrowser } = require("./win");
 
 const CHECK_EVERY_MS = 250; // as well as reacting the moment the folder changes
@@ -331,13 +332,15 @@ ${T.head()}
 body{font:16px/1.55 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:40px 16px;margin:0}
 main{max-width:620px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:26px 28px}
 h1{font-size:22px;margin:0 0 10px;color:var(--brand-text)} .bar{height:5px;background:linear-gradient(90deg,${B.PRIMARY} 0 80%,${B.ACCENT} 80%);border-radius:3px;margin:0 0 18px}
-li{margin:6px 0} code{background:var(--code);padding:1px 5px;border-radius:4px} .credit{margin:22px 0 0;color:var(--soft);font-size:13px}</style></head><body>${T.button()}<main>
+li{margin:6px 0} code{background:var(--code);padding:1px 5px;border-radius:4px} .credit{margin:22px 0 0;color:var(--soft);font-size:13px}
+${itContact.CSS}</style></head><body>${T.button()}<main>
 <div class="bar"></div><h1>"${esc(name)}" wasn't printed</h1>
 ${reason ? `<p>${esc(reason)}</p>${refused ? "<p>Try printing fewer pages at a time, or save it as a PDF and drop it on the print page.</p>" : "<p>Try printing it again in a minute. If this keeps happening, open <b>Check " + esc(B.NAME) + "</b> from " + WHERE_SHORTCUTS + ".</p>"}` : `<p>It couldn't be sent to the printing page, because the main computer didn't answer.</p>
 <ul><li>Check that the main computer is switched on (nobody needs to be signed in to it).</li>
 <li>Check that this computer is on the office Wi-Fi or network.</li>
 <li>Then print it again. If this keeps happening, open <b>Check ${esc(B.NAME)}</b> from ${WHERE_SHORTCUTS}.</li></ul>`}
 ${kept ? `<p>A copy was kept here for a week, in case you need it:<br><code>${esc(kept)}</code></p>` : ""}
+${itContact.block(itContact.cached(), "PrintBridge problem\nA printout wasn't printed.\n" + (reason || "The main computer didn't answer.") + "\nComputer: " + os.hostname())}
 <p class="credit">${esc(B.NAME)} &middot; ${B.CREDIT_HTML}</p>
 </main></body></html>`;
   try {
@@ -386,6 +389,7 @@ function start() {
   setInterval(() => { try { tidy(); } catch (err) { /* next time */ } }, 6 * 60 * 60 * 1000);
   log.line("Watching for printouts sent to the \"" + B.NAME + "\" printer.");
   keepWebsiteFound(log);
+  itContact.keepFresh(findWebsite);
   // On a Mac the printer sends each printout here rather than writing the
   // file itself, so this listens for them; on Windows it does nothing.
   vprinter.startCapture(log);

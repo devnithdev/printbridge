@@ -4,6 +4,32 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.24": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Contact IT: when something goes wrong, call, WhatsApp or email your IT person from Need help? (add them once in Printers & setup on the main computer).",
+        "The Check page can save a problem report to send them. Printed file names are left out.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "IT අමතන්න: යමක් වැරදුණු විට “Need help?” වෙතින් ඔබේ IT නිලධාරියාට ඇමතුමක්, WhatsApp හෝ ඊමේල් යවන්න (ප්‍රධාන පරිගණකයේ Printers & setup හි එක් වරක් එක් කරන්න).",
+        "Check පිටුවෙන් ඔවුන්ට යැවීමට ගැටලු වාර්තාවක් සුරැකිය හැක. මුද්‍රණය කළ ගොනු නම් එහි ඇතුළත් නොවේ.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "IT-ஐத் தொடர்புகொள்ளுங்கள்: ஏதேனும் தவறானால் “Need help?” இலிருந்து உங்கள் IT பொறுப்பாளரை அழைக்கலாம், WhatsApp அல்லது மின்னஞ்சல் அனுப்பலாம் (முதன்மைக் கணினியில் Printers & setup-இல் ஒருமுறை சேர்க்கவும்).",
+        "அவருக்கு அனுப்ப Check பக்கத்தில் சிக்கல் அறிக்கையைச் சேமிக்கலாம். அச்சிட்ட கோப்புப் பெயர்கள் அதில் இடம்பெறாது.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.23": {
     en: {
       title: "What's new in PrintBridge",
