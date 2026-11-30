@@ -83,6 +83,18 @@ async function applyChoices(choices) {
   } else if (choices.role === "main" && P.readRecord().steppedDown) {
     P.updateRecord({ steppedDown: null });
   }
+  // The office's IT person, typed into Setup on the main computer: left where
+  // this computer's website picks it up (see server.js). Only when Setup's boxes
+  // were changed, so an update never undoes what was set on Printers & setup.
+  if (choices.role === "main" && String(choices.itchanged || "") === "1") {
+    try {
+      const contact = require("./itcontact").typed(choices);
+      P.ensureDirs();
+      P.writeJson(path.join(P.WEBSITE_DIR, "it-contact-setup.json"), { at: Date.now(), contact });
+    } catch (err) {
+      console.log("The IT contact wasn't saved: " + err.message);
+    }
+  }
   // A report from before these settings would only mislead Setup.
   try { fs.rmSync(path.join(P.PRINTER_DIR, "status.json"), { force: true }); } catch (err) { /* fine */ }
   // Remembers the brand name this install is using, so a later Setup run

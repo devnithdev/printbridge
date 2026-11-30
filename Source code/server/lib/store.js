@@ -25,6 +25,7 @@ const EMPTY = {
   jobs: [],       // { id, deviceId, label, fileName, printerId, ... }
   helpAlerts: [], // { id, label, message, createdAt, resolved, resolvedAt }
   itContact: null, // { name, phone, whatsapp, email } - see public/itcontact.js
+  itContactSetupAt: 0, // when the one last typed into Setup was taken
 };
 
 fs.mkdirSync(DATA_DIR, { recursive: true });

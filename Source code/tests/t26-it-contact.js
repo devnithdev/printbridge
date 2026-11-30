@@ -41,7 +41,7 @@ const text = report.build({ role: "client" }, [{ ok: false, title: "The printing
 ok(text.includes("[PROBLEM] The printing website can't be found - Make sure") && text.includes("Couldn't reach") && !text.includes("Secret plan"), "the report has the checks and the logs, without file names");
 
 // ---- a real website
-const web = () => fork(path.join(ROOT, "server", "server.js"), [], { silent: true, env: Object.assign({}, process.env, { NODE_PATH, PORT: String(PORT), PRINT_DATA_DIR: path.join(home, "web"), PRINT_UPLOAD_DIR: path.join(home, "up"), NO_DISCOVERY: "1" }) });
+const web = (data) => fork(path.join(ROOT, "server", "server.js"), [], { silent: true, env: Object.assign({}, process.env, { NODE_PATH, PORT: String(PORT), PRINT_DATA_DIR: data || path.join(home, "web"), PRINT_UPLOAD_DIR: path.join(home, "up"), NO_DISCOVERY: "1" }) });
 const up = async () => { for (let i = 0; i < 50; i++) { try { await fetch(BASE + "/api/office-printing"); return; } catch (e) { await sleep(200); } } throw new Error("the website didn't start"); };
 const save = (body, host) => new Promise((resolve, reject) => {
   const data = JSON.stringify(body);
@@ -75,6 +75,27 @@ const get = async (route) => (await fetch(BASE + route)).json();
     ok((await mine.refresh(BASE)) === null && mine.cached() === null, "...and goes when IT is cleared");
     P.writeJson(mine.FILE(), { phone: "javascript:alert(1)" });
     ok(mine.cached() === null, "a tampered copy is not shown");
+
+    // ---- typed into Setup on the main computer
+    const { applyChoices } = require(ROOT + "/desktop/lib/configure");
+    const setup = (more) => applyChoices(Object.assign({ role: "main", name: "Front desk" }, more));
+    const restart = async () => { await sleep(600); child.kill(); await sleep(500); child = web(P.WEBSITE_DIR); await up(); return (await get("/api/it-contact")).contact; };
+    await setup({ itchanged: "1", itname: "Typed in Setup", itphone: "077 123 4567", itwhatsapp: "", itemail: "" });
+    ok((await restart()).phone === "0771234567", "the contact typed into Setup reaches the website");
+    await save({ name: "Changed later", phone: "+94770000000" });
+    await setup({}); // an update: the boxes weren't touched
+    ok((await restart()).name === "Changed later", "...once: a later change, and an update, leave it alone");
+    await setup({ itchanged: "1", itname: "", itphone: "bad" });
+    ok((await restart()).name === "Changed later", "something unusable changes nothing");
+    await setup({ itchanged: "1" });
+    ok((await restart()) === null, "emptying Setup's boxes clears it");
+
+    const answers = path.join(home, "it.txt"), report = path.join(home, "it.ini");
+    const check = (text) => new Promise((resolve) => {
+      fs.writeFileSync(answers, Buffer.from("\ufeff" + text, "utf16le"));
+      fork(path.join(ROOT, "desktop", "main.js"), ["check-contact", answers, report], { silent: true }).on("exit", () => resolve(fs.readFileSync(report, "utf16le")));
+    });
+    ok(/error=\r\n/.test(await check("itname=Nimal\r\nitphone=+94 77 123 4567\r\n")) && /error=.*country code/.test(await check("itwhatsapp=0771234567\r\n")), "Setup is told what is wrong with what was typed");
   } finally {
     child.kill();
   }

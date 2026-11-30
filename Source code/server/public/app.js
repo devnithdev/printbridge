@@ -1329,7 +1329,7 @@ function renderHelpIt() {
   const row = add("div", "it-actions");
   for (const link of ItContact.links(itContact, problemText())) {
     const a = document.createElement("a");
-    a.className = "button secondary";
+    a.className = "button it-" + link.kind;
     a.href = link.href;
     a.textContent = link.label;
     if (link.kind === "whatsapp") { a.target = "_blank"; a.rel = "noopener"; }

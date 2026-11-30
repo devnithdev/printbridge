@@ -572,6 +572,21 @@ app.post("/api/help/:id/resolve", (req, res) => {
 
 // --- the office's IT person -----------------------------------------------
 
+// Typed into Setup on this computer (see desktop/lib/configure.js). Taken once:
+// a later change on Printers & setup stands.
+{
+  const typed = require("../agent/lib/durable").readJson(path.join(path.dirname(require("./lib/store").DATA_FILE), "it-contact-setup.json"));
+  if (typed && typed.at && typed.at !== db.itContactSetupAt) {
+    try {
+      db.itContact = itContact.clean(typed.contact);
+      db.itContactSetupAt = typed.at;
+      save();
+    } catch (err) {
+      console.log("The IT contact typed into Setup couldn't be used: " + err.message);
+    }
+  }
+}
+
 app.get("/api/it-contact", (req, res) => {
   res.json({ contact: db.itContact, canEdit: fromThisComputer(req) });
 });

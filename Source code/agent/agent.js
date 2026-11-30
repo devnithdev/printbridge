@@ -690,8 +690,7 @@ function connect() {
       clearedAt.set(name, Date.now());
       clearPrinterQueue(name).then((ok) => {
         console.log("Cleared " + name + "'s queue" + (ok ? "." : " (Windows or macOS reported a problem)."));
-        lastHealthJson = ""; // tell the website straight away
-        checkHealth();
+        checkHealth(); // tell the website straight away
       });
     }
   });
@@ -780,14 +779,13 @@ function stopPrinterRefresh() {
   refreshTimer = null;
   if (healthTimer) clearInterval(healthTimer);
   healthTimer = null;
-  lastHealthJson = "";
 }
 
 // Every minute: is each printer jammed, out of paper, switched off...? Sent
-// only when that changes. It also cancels printouts stuck over half an hour
-// in a printer's own queue (lib/health.js).
+// every time, changed or not: the website drops a warning it hasn't heard again
+// for 3 minutes. It also cancels printouts stuck over half an hour in a
+// printer's own queue (lib/health.js).
 let healthTimer = null;
-let lastHealthJson = "";
 let healthBusy = false;
 async function checkHealth() {
   if (healthBusy || config.dryRun) return;
@@ -796,11 +794,7 @@ async function checkHealth() {
     const list = await printerHealth();
     if (!list) return;
     for (const p of list) if (p.removed) console.log("Cancelled " + p.removed + " printout(s) stuck over " + STALE_MINUTES + " minutes in " + p.name + "'s queue.");
-    const printers = list.map(({ name, problem, waiting }) => ({ name, problem, waiting }));
-    const asJson = JSON.stringify(printers);
-    if (asJson === lastHealthJson) return;
-    lastHealthJson = asJson;
-    send({ type: "health", printers });
+    send({ type: "health", printers: list.map(({ name, problem, waiting }) => ({ name, problem, waiting })) });
   } finally {
     healthBusy = false;
   }

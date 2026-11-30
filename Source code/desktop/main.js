@@ -425,6 +425,14 @@ async function main() {
       return;
     }
 
+    case "check-contact": {
+      // Setup's "who to contact" page: check-contact <answers file> <report.ini>.
+      let error = "";
+      try { require("./lib/itcontact").typed(readChoices(arg)); } catch (err) { error = err.message; }
+      writeIni(process.argv[4], "it", { error });
+      return;
+    }
+
     case "status": {
       const { lanAddresses } = require("./lib/win");
       const { findSoffice } = require("./lib/libreoffice");
@@ -456,7 +464,12 @@ async function main() {
         /^[A-Za-z0-9][A-Za-z0-9 ()_-]*$/.test(n);
       if (record.brand && record.brand !== B.NAME && plainName(record.brand)) prevBrand = record.brand;
 
+      const it = require("./lib/itcontact").cached() || {};
       writeIni(arg, "status", {
+        itname: it.name,
+        itphone: it.phone,
+        itwhatsapp: it.whatsapp,
+        itemail: it.email,
         configured: P.isConfigured() ? "1" : "0",
         running: running ? "1" : "0",
         role: settings.role,

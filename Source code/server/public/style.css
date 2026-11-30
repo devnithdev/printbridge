@@ -124,9 +124,6 @@ header .spacer { flex: 1; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Each of these keeps its own background when pointed at: the general
-   button:hover rule below would otherwise turn them navy (dark or blue
-   writing on navy, which can't be read). */
 .name-chip:hover { border-color: var(--accent); background: var(--bg); }
 
 .help-btn { background: var(--brand-green-strong); }
@@ -238,7 +235,10 @@ button, a.button {
   cursor: pointer;
   font-weight: 550;
 }
-button:hover:not(:disabled), a.button:hover { background: var(--accent-dark); }
+/* :where() keeps this weaker than any button with a class of its own, so those
+   keep their own background when pointed at instead of turning navy (dark
+   writing on navy can't be read). */
+button:where(:hover:not(:disabled)), a.button:hover { background: var(--accent-dark); }
 button.secondary, a.button.secondary { background: var(--field); color: var(--ink); border-color: var(--line); font-weight: 450; }
 button.secondary:hover:not(:disabled), a.button.secondary:hover { background: var(--bg); }
 button.danger { background: var(--field); color: var(--bad); border-color: var(--line); font-weight: 450; }
@@ -873,12 +873,17 @@ header.one-line .theme-btn::after { content: ""; position: absolute; inset: -3px
 button.ghost, select.type-select, .lang-pick select { min-height: 40px; }
 
 /* Contact IT (in the Help window and next to "something is wrong" messages) */
-.it-contact { padding: 14px 20px 18px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.it-contact { margin: 0 14px 14px; padding: 16px; border: 2px solid var(--accent); border-radius: 14px; background: var(--accent-soft); overflow-wrap: anywhere; }
 .it-contact[hidden] { display: none; }
-.it-title { margin: 0; font-size: 15px; }
-.it-who { margin: 4px 0 10px; }
-.it-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.it-actions a.button { flex: 1; min-width: 96px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.it-title { margin: 0; font-size: 20px; color: var(--accent-text); }
+.it-who { margin: 4px 0 12px; font-size: 14.5px; color: var(--ink); }
+.it-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.it-actions a.button { flex: 1; min-width: 96px; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; text-decoration: none; }
+.it-actions a.button.it-whatsapp { background: var(--brand-green-strong); }
+.it-actions a.button.it-whatsapp:hover { filter: brightness(1.08); }
+/* The whole Help window scrolls on a short screen, so IT is never squeezed off it. */
+#helpModal .modal { overflow-y: auto; }
+#helpModal .modal > * { flex-shrink: 0; }
 button.it-link, button.it-link:hover:not(:disabled) { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; padding: 8px 4px; min-height: 40px; }
 .footer-links a { display: inline-block; padding: 10px 4px; }
 details.tools summary { padding: 10px 0; }

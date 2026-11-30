@@ -119,6 +119,15 @@ Var NetDhcp
 Var NetOurs        ; 1 = the current fixed address is one Setup set
 Var hFix
 Var hFixAddr
+Var ItName         ; the office's IT contact (main computer), optional
+Var ItPhone
+Var ItWhatsapp
+Var ItEmail
+Var ItBefore       ; the four as they were when Setup started: only a change is saved
+Var hItName
+Var hItPhone
+Var hItWhatsapp
+Var hItEmail
 
 ; how the main computer should behave; a printer computer always gets the
 ; recommended values below without asking (see PowerPageShow)
@@ -165,6 +174,7 @@ Page custom RolePageShow RolePageLeave
 Page custom TakeOverPageShow TakeOverPageLeave
 Page custom AddressPageShow AddressPageLeave
 Page custom PowerPageShow PowerPageLeave
+Page custom ItPageShow ItPageLeave
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW InstPageShow
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "${BRAND} is installed"
@@ -280,6 +290,11 @@ Function .onInit
     ReadINIStr $ServerTyped "$PLUGINSDIR\status.ini" "status" "server"
   ${EndIf}
   ReadINIStr $HasLO "$PLUGINSDIR\status.ini" "status" "libreoffice"
+  ReadINIStr $ItName "$PLUGINSDIR\status.ini" "status" "itname"
+  ReadINIStr $ItPhone "$PLUGINSDIR\status.ini" "status" "itphone"
+  ReadINIStr $ItWhatsapp "$PLUGINSDIR\status.ini" "status" "itwhatsapp"
+  ReadINIStr $ItEmail "$PLUGINSDIR\status.ini" "status" "itemail"
+  StrCpy $ItBefore "$ItName|$ItPhone|$ItWhatsapp|$ItEmail"
   ReadINIStr $OldFound "$PLUGINSDIR\old.ini" "old" "found"
   ReadINIStr $OldWhere "$PLUGINSDIR\old.ini" "old" "where"
   ReadINIStr $OldWebsite "$PLUGINSDIR\old.ini" "old" "website"
@@ -1096,6 +1111,76 @@ Function InstPageShow
   ; nothing extra; the details list shows each step in plain words
 FunctionEnd
 
+; --- page: who to contact when something goes wrong (main computer) ------------
+; Optional. Shown to everyone under "Need help?"; checked by the program with the
+; same rules as Printers & setup, where it can be changed later.
+
+Function ItPageShow
+  ${If} $Role != "main"
+    Abort
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "Who should people contact?" "Optional: your office's IT person, shown when something goes wrong."
+
+  nsDialogs::Create 1018
+  Pop $0
+
+  ${NSD_CreateLabel} 0 0 100% 18u "People see these under $\"Need help?$\" and on error messages. Leave the boxes empty to skip; you can change them later on Printers && setup."
+  Pop $0
+
+  ${NSD_CreateLabel} 0 21u 100% 10u "N&ame:"
+  Pop $0
+  ${NSD_CreateText} 0 31u 70% 12u "$ItName"
+  Pop $hItName
+  SendMessage $hItName ${EM_LIMITTEXT} 60 0
+
+  ${NSD_CreateLabel} 0 47u 100% 10u "&Phone:"
+  Pop $0
+  ${NSD_CreateText} 0 57u 70% 12u "$ItPhone"
+  Pop $hItPhone
+  SendMessage $hItPhone ${EM_LIMITTEXT} 25 0
+
+  ${NSD_CreateLabel} 0 73u 100% 10u "&WhatsApp, with the country code (for example +94 77 123 4567):"
+  Pop $0
+  ${NSD_CreateText} 0 83u 70% 12u "$ItWhatsapp"
+  Pop $hItWhatsapp
+  SendMessage $hItWhatsapp ${EM_LIMITTEXT} 25 0
+
+  ${NSD_CreateLabel} 0 99u 100% 10u "&Email:"
+  Pop $0
+  ${NSD_CreateText} 0 109u 70% 12u "$ItEmail"
+  Pop $hItEmail
+  SendMessage $hItEmail ${EM_LIMITTEXT} 254 0
+
+  nsDialogs::Show
+FunctionEnd
+
+; The four boxes as key=value lines, to an open UTF-16 file in $9.
+!macro IT_LINES
+  FileWriteUTF16LE $9 "itname=$ItName$\r$\n"
+  FileWriteUTF16LE $9 "itphone=$ItPhone$\r$\n"
+  FileWriteUTF16LE $9 "itwhatsapp=$ItWhatsapp$\r$\n"
+  FileWriteUTF16LE $9 "itemail=$ItEmail$\r$\n"
+!macroend
+
+Function ItPageLeave
+  ${NSD_GetText} $hItName $ItName
+  ${NSD_GetText} $hItPhone $ItPhone
+  ${NSD_GetText} $hItWhatsapp $ItWhatsapp
+  ${NSD_GetText} $hItEmail $ItEmail
+  Delete "$PLUGINSDIR\it.ini"
+  FileOpen $9 "$PLUGINSDIR\it.txt" w
+  FileWriteWord $9 0xFEFF
+  !insertmacro IT_LINES
+  FileClose $9
+  nsExec::Exec /TIMEOUT=60000 '"$PLUGINSDIR\op.exe" check-contact "$PLUGINSDIR\it.txt" "$PLUGINSDIR\it.ini"'
+  Pop $0
+  ReadINIStr $0 "$PLUGINSDIR\it.ini" "it" "error"
+  ${If} $0 != ""
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$0"
+    Abort
+  ${EndIf}
+FunctionEnd
+
 ; --- installing -------------------------------------------------------------------
 
 Section "${BRAND}" SecMain
@@ -1214,6 +1299,11 @@ Section "${BRAND}" SecMain
   FileWriteUTF16LE $9 "foundid=$FoundId$\r$\n"
   ${If} $Role == "main"
     FileWriteUTF16LE $9 "takeover=$TakeOver$\r$\n"
+    ; S!= so that changing only capital letters counts too.
+    ${If} "$ItName|$ItPhone|$ItWhatsapp|$ItEmail" S!= $ItBefore
+      FileWriteUTF16LE $9 "itchanged=1$\r$\n"
+      !insertmacro IT_LINES
+    ${EndIf}
   ${EndIf}
   FileClose $9
   !insertmacro OP 'configure "$PLUGINSDIR\choices.txt"'

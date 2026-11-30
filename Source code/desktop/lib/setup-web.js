@@ -38,6 +38,13 @@ function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+const IT_BOXES = [
+  ["itname", "Name", "text", 60],
+  ["itphone", "Phone", "tel", 25],
+  ["itwhatsapp", "WhatsApp, with the country code (for example +94 77 123 4567)", "tel", 25],
+  ["itemail", "Email", "email", 254],
+];
+
 function initialState() {
   const settings = P.readSettings();
   return {
@@ -50,6 +57,10 @@ function initialState() {
     lidAction: "stay-awake",
     // "Make this the only main computer" - see watchForTakeover in server.js.
     takeover: false,
+    // The office's IT contact (main computer, optional). itBefore: only a change is saved.
+    it: itBoxes(require("./itcontact").cached()),
+    itBefore: itBoxes(require("./itcontact").cached()),
+    itError: "",
     // "Keep this computer's address the same" - see fixip.js. net is looked
     // at once, when the page that asks is first shown.
     net: null,
@@ -57,6 +68,13 @@ function initialState() {
     fixAddress: "",
   };
 }
+
+function itBoxes(contact) {
+  const c = contact || {};
+  return { itname: c.name || "", itphone: c.phone || "", itwhatsapp: c.whatsapp || "", itemail: c.email || "" };
+}
+
+const itChanged = (state) => JSON.stringify(state.it) !== JSON.stringify(state.itBefore);
 
 function layout(title, body) {
   return `<!doctype html>
@@ -79,8 +97,8 @@ label.row input[type=radio], label.row input[type=checkbox] { margin-top:3px; }
 .row .t { font-weight:600; }
 .row .d { color:var(--soft); font-size:14px; margin-top:2px; }
 label.field { display:block; font-weight:600; font-size:14px; margin:14px 0 6px; }
-input[type=text] { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--ink); font-size:15px; }
-input[type=text]:focus { outline:2px solid var(--brand-text); outline-offset:1px; border-color:var(--brand-text); }
+input[type=text], input[type=tel], input[type=email] { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--ink); font-size:15px; }
+input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus { outline:2px solid var(--brand-text); outline-offset:1px; border-color:var(--brand-text); }
 input::placeholder { color:var(--soft); opacity:1; }
 .hint { color:var(--soft); font-size:13px; margin-top:6px; }
 .actions { display:flex; justify-content:space-between; align-items:center; margin-top:24px; }
@@ -148,6 +166,12 @@ function rolePage(state) {
         </label>`}
   </fieldset>
 
+  <fieldset id="itBox" style="display:none;margin-top:18px">
+    <legend>Who should people contact? (optional)</legend>
+    <p class="hint">Your office's IT person, shown under "Need help?" and on error messages. You can change it later on Printers &amp; setup.</p>
+    ${state.itError ? `<p class="hint" style="color:var(--bad)">${esc(state.itError)}</p>` : ""}
+    ${IT_BOXES.map(([id, label, type, max]) => `<label class="field" for="${id}">${label}</label><input type="${type}" name="${id}" id="${id}" maxlength="${max}" value="${esc(state.it[id])}">`).join("\n    ")}
+  </fieldset>
   <div class="actions"><span></span><button type="submit" name="action" value="next">Continue</button></div>
 </form>
 <script>
@@ -162,6 +186,7 @@ function toggle() {
   show('nameField', role !== 'client');
   show('loBox', role === 'main');
   show('takeBox', role === 'main');
+  show('itBox', role === 'main');
 }
 toggle();
 </script>`);
@@ -220,6 +245,7 @@ function confirmPage(state) {
   ];
   if (state.role !== "main") rows.push(["Main computer's address", state.server ? esc(state.server) : "(found automatically)"]);
   if (state.role === "main") rows.push(["Other main computers", state.takeover ? "Switch over to this one (this becomes the only main computer)" : "Left as they are"]);
+  if (state.role === "main" && itChanged(state)) rows.push(["IT contact", esc(Object.values(state.it).filter(Boolean).join(", ") || "None")]);
   if (state.role === "main") rows.push(["LibreOffice", libreoffice.findSoffice() ? "Already installed" : (state.installLibreOffice ? "Will be installed" : "Not installed")]);
   if (state.role !== "client") {
     rows.push(["Keep awake", state.keepAwake ? "Yes" : "No"]);
@@ -293,6 +319,8 @@ async function install(state) {
     server: state.server,
     foundid: state.foundServer ? state.foundServer.id : "",
     takeover: state.takeover ? "1" : "",
+    itchanged: itChanged(state) ? "1" : "",
+    ...state.it,
   });
   progress.finish("settings");
 
@@ -493,10 +521,18 @@ function createServer(options) {
         state.server = String(body.server || "").trim();
         state.installLibreOffice = body.installLibreOffice === "1";
         state.takeover = state.role === "main" && body.takeover === "1";
+        for (const [id] of IT_BOXES) state.it[id] = String(body[id] || "").trim();
+        state.itError = "";
         if (body.action === "find") {
           state.foundServer = await findServerNow().catch(() => null);
           if (state.foundServer) state.server = "";
           return redirect(res, "/");
+        }
+        if (state.role === "main") {
+          try { require("./itcontact").typed(state.it); } catch (err) {
+            state.itError = err.message;
+            return redirect(res, "/#itBox"); // scrolled to the message
+          }
         }
         // The lid/keep-awake choice is only asked on the main computer -
         // a printer computer gets the same recommended values silently

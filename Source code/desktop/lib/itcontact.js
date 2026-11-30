@@ -67,6 +67,12 @@ function keepFresh(findWebsite) {
   return setInterval(tick, 60 * 1000);
 }
 
+// The four boxes of a Setup program, checked by the same rules as the website.
+// Throws a message for the person typing.
+function typed(choices) {
+  return rules.clean({ name: choices.itname, phone: choices.itphone, whatsapp: choices.itwhatsapp, email: choices.itemail });
+}
+
 const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const CSS = `.it { border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin:16px 0; background:var(--card); overflow-wrap:anywhere; }
@@ -83,4 +89,4 @@ function block(contact, message, note) {
 <div>${rules.links(contact, message).map((l) => `<a href="${esc(l.href)}"${l.kind === "whatsapp" ? ' target="_blank" rel="noopener"' : ""}>${l.label}</a>`).join("")}</div>${note ? `<p>${esc(note)}</p>` : ""}</div>`;
 }
 
-module.exports = { cached, refresh, keepFresh, block, CSS, FILE };
+module.exports = { cached, refresh, keepFresh, typed, block, CSS, FILE };
