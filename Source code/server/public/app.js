@@ -1312,6 +1312,36 @@ function problemText() {
     .filter(Boolean).join("\n");
 }
 
+// What this page knows, as a file to attach to the message. No file names. (The
+// fuller report, with a computer's own logs, is on its Check page.)
+function pageReport() {
+  return ["PrintBridge problem report (from the printing page)",
+    "Made: " + new Date().toLocaleString(),
+    "Version: " + (siteVersion || "unknown"),
+    "From: " + (myName() || "someone"),
+    "Page: " + window.location.origin,
+    "Connection to the printing website: " + (liveUpdatesBroken ? "lost" : "no problem noticed"),
+    "Browser: " + navigator.userAgent,
+    "",
+    "== What's wrong ==",
+    $("helpMessage").value.trim() || "(nothing typed)",
+    "",
+    "== Printers =="]
+    .concat(printers.length ? printers.map((p) => (p.label || p.name) + (p.computerName ? " (on " + p.computerName + ")" : "") + ": " +
+      (p.broken ? "marked out of order" : !p.online ? "offline" : p.problem || "no problem reported")) : ["(none listed)"])
+    .join("\r\n") + "\r\n";
+}
+
+function saveReport() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([pageReport()], { type: "text/plain;charset=utf-8" }));
+  a.download = "PrintBridge-report-" + new Date().toISOString().slice(0, 10) + ".txt";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
 function renderHelpIt() {
   const box = $("helpIt");
   box.hidden = !itContact;
@@ -1329,6 +1359,17 @@ function renderHelpIt() {
   const who = [itContact.name, itContact.phone && "Phone " + itContact.phone,
     itContact.whatsapp && itContact.whatsapp !== itContact.phone && "WhatsApp " + itContact.whatsapp, itContact.email].filter(Boolean);
   add("p", "hint it-who notranslate", who.join(" · ")).setAttribute("translate", "no");
+  // Only where a file can be attached: not for a phone number alone.
+  const by = [itContact.whatsapp && "WhatsApp", itContact.email && "Email"].filter(Boolean).join(" or ");
+  if (by) {
+    const steps = add("ol", "it-steps");
+    for (const step of ["Press Save problem report.", "Press " + by + ".", "Attach the saved file (look in Downloads), then send."]) {
+      steps.appendChild(document.createElement("li")).textContent = step;
+    }
+    const save = add("button", "secondary it-save", "Save problem report");
+    save.type = "button";
+    save.onclick = () => { saveReport(); save.textContent = "Saved. Save again"; };
+  }
   const row = add("div", "it-actions");
   for (const link of ItContact.links(itContact, problemText())) {
     const a = document.createElement("a");
@@ -1338,6 +1379,7 @@ function renderHelpIt() {
     if (link.kind === "whatsapp") { a.target = "_blank"; a.rel = "noopener"; }
     row.appendChild(a);
   }
+  if (by && itContact.phone) add("p", "hint it-call", "Calling? No file needed.");
 }
 
 function openHelp() {

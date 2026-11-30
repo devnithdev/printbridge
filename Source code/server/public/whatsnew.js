@@ -4,6 +4,32 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.26": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Contact IT now has Save problem report: save it, press WhatsApp or Email, then attach the saved file.",
+        "The Check page shows the same steps.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "“Contact IT” හි දැන් “Save problem report” ඇත: එය සුරකින්න, WhatsApp හෝ Email ඔබන්න, පසුව සුරැකූ ගොනුව අමුණන්න.",
+        "Check පිටුවේද එම පියවර පෙන්වයි.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "“Contact IT”-இல் இப்போது “Save problem report” உள்ளது: அதைச் சேமித்து, WhatsApp அல்லது Email அழுத்தி, சேமித்த கோப்பை இணைக்கவும்.",
+        "Check பக்கமும் அதே படிகளைக் காட்டும்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.25": {
     en: {
       title: "What's new in PrintBridge",

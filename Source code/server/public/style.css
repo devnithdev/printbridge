@@ -887,6 +887,9 @@ button.ghost, select.type-select, .lang-pick select { min-height: 40px; }
 .it-contact[hidden] { display: none; }
 .it-title { margin: 0; font-size: 20px; color: var(--accent-text); }
 .it-who { margin: 4px 0 12px; font-size: 14.5px; color: var(--ink); }
+.it-steps { margin: 0 0 10px; padding-left: 20px; font-size: 14.5px; color: var(--ink); }
+.it-save { width: 100%; min-height: 48px; margin-bottom: 10px; font-weight: 700; }
+.it-call { margin: 8px 0 0; color: var(--ink); }
 .it-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .it-actions a.button { flex: 1; min-width: 96px; min-height: 52px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; text-decoration: none; }
 .it-actions a.button.it-whatsapp { background: var(--brand-green-strong); }

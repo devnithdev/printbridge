@@ -425,8 +425,12 @@ function helpBox(settings, rows, contact) {
   const save = `<a href="${esc(href)}" download="${esc(name)}">Save problem report</a>`;
   const about = `Printed file names are hidden in it; computer names, printer names and network addresses are included.`;
   const message = `${B.NAME} problem on ${os.hostname()} (version ${VERSION}).\nI'm attaching the problem report.`;
-  return `<div class="report"><div class="it"><h2>${contact ? "Send this to IT" : "Problem report"}</h2>
-<p>${contact ? "Save the report first, then attach it to your message." : "Save it and send it to whoever looks after this computer."} ${about}</p>
+  const by = contact ? [contact.whatsapp && "<b>WhatsApp</b>", contact.email && "<b>Email</b>"].filter(Boolean).join(" or ") : "";
+  return `<div class="report"><div class="it"><h2>${by ? "Send this to IT" : "Problem report"}</h2>
+${by
+    ? `<ol><li>Press <b>Save problem report</b>.</li><li>Press ${by} below.</li><li>Attach the saved file (look in Downloads), then send.</li></ol>
+<p>${contact.phone ? "Calling? No file needed. " : ""}${about}</p>`
+    : `<p>Save it and send it to whoever looks after this computer. ${about}</p>`}
 <div>${save}</div></div>${itContact.block(contact, message)}</div>`;
 }
 

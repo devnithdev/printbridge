@@ -99,6 +99,15 @@ const get = async (route) => (await fetch(BASE + route)).json();
   } finally {
     child.kill();
   }
+  // ---- the report saved from the printing page
+  const pageCode = fs.readFileSync(path.join(ROOT, "server", "public", "app.js"), "utf8").match(/function pageReport\(\) \{[\s\S]*?\r?\n\}/)[0];
+  const saved = require("vm").runInNewContext(pageCode + "; pageReport()", {
+    siteVersion: "9", myName: () => "Nimal", window: { location: { origin: "http://pc:3000" } }, liveUpdatesBroken: true,
+    navigator: { userAgent: "TestBrowser" }, $: () => ({ value: " Stuck " }),
+    printers: [{ label: "Desk", computerName: "FRONT", online: false }, { name: "Canon", online: true, problem: "Paper jam" }],
+  });
+  ok(/From: Nimal/.test(saved) && /website: lost/.test(saved) && /Desk \(on FRONT\): offline\r\nCanon: Paper jam/.test(saved) && /\r\nStuck\r\n/.test(saved),
+    "the printing page's report says who, what's wrong and how each printer is");
   console.log(n + " checks passed");
   process.exit(0);
 })().catch((err) => { console.error(err); process.exit(1); });
