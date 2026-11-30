@@ -12,7 +12,14 @@ const { usable, COPY_FILE, KEY_FILE } = require("../../agent/lib/standbycopy");
 
 const STATUS_NOTE = () => path.join(P.PRINTER_DIR, "standby-status.json");
 // What the website keeps; whatever is there now is moved aside, never deleted.
-const WEBSITE_FILES = ["db.json", "website-id.json", "printer-settings.json", "remote.json", "claim.json", "stepped-down.json"];
+// (it-contact-setup.json: one left from when this computer was a main computer
+// would replace the copy's IT contact the next time the website starts.)
+const WEBSITE_FILES = ["db.json", "website-id.json", "printer-settings.json", "remote.json", "claim.json", "stepped-down.json", "it-contact-setup.json"];
+
+// The copy is used up.
+function forgetCopy() {
+  for (const file of [COPY_FILE(P.WEBSITE_DIR), KEY_FILE(P.WEBSITE_DIR), STATUS_NOTE()]) durable.removeJson(file);
+}
 
 // The copy, or null. Throws when it is there but this account can't open it.
 function readCopy() {
@@ -69,7 +76,7 @@ async function apply(copy, now = Date.now()) {
   }
   // The address the printouts part remembered was the old main computer's.
   P.removeJson(path.join(P.OUTBOX_DIR, "server.json"));
-  for (const file of [COPY_FILE(P.WEBSITE_DIR), KEY_FILE(P.WEBSITE_DIR), STATUS_NOTE()]) durable.removeJson(file);
+  forgetCopy();
 }
 
 // Lets other devices reach the page (the same rules Setup adds on a main
@@ -137,6 +144,9 @@ async function run(deps) {
     await apply(copy);
     // From here it is the main computer, whatever happens to the restart.
     const done = await d.restart().catch(() => ({ up: false, firewall: true }));
+    // Again: a main computer that was still on may have sent a fresh copy
+    // before this computer's old parts were stopped.
+    forgetCopy();
     if (done.up) await d.open("http://localhost:" + P.PORT + "/poster.html");
     await d.say("This computer is now the main computer." +
       (done.up ? " The sign for the wall has opened: print it, because the address has changed." : "\n\nThe printing page hasn't answered yet. Restart this computer, then open \"Check " + B.NAME + "\".") +

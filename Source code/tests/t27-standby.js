@@ -135,7 +135,22 @@ function computer(port, token, { standby, dir, address = "127.0.0.1", printers =
     ok(failed === false && fs.readFileSync(path.join(P.WEBSITE_DIR, "remote.json"), "utf8") === '{"mine":"remote"}' && fs.readFileSync(path.join(P.WEBSITE_DIR, "db.json"), "utf8") === '{"mine":"old"}', "a file that can't be moved aside: nothing is lost");
     fs.rmSync(path.join(P.WEBSITE_DIR, "remote.json"));
 
-    ok((await takeover.run(deps())) === true && P.readSettings().role === "main" && !fs.existsSync(file), "Yes makes it the main computer and uses the copy up");
+    // Setup pointing it at another main computer throws the copy away; the same one keeps it.
+    const config = path.join(P.PRINTER_DIR, "config.json"), note = path.join(P.PRINTER_DIR, "standby-status.json");
+    P.writeJson(config, { serverUrl: "ws://10.0.0.1:3000/agent", token: "t", serverId: copy.serverId });
+    await real({ role: "printer", name: "Spare PC", server: "10.0.0.1:3000" });
+    ok(fs.existsSync(file), "running Setup again for the same main computer keeps the copy");
+    P.writeJson(note, { at: 1 });
+    await real({ role: "printer", name: "Spare PC", server: "10.0.0.2:3000" });
+    ok(!fs.existsSync(file) && !fs.existsSync(note), "pointing it at another main computer removes the copy");
+    P.writeJson(file, copy);
+    P.writeSettings({ role: "printer", name: "Spare PC", server: "" });
+
+    // Left from when this computer was a main computer: it mustn't come back.
+    P.writeJson(path.join(P.WEBSITE_DIR, "it-contact-setup.json"), { at: 1, contact: { phone: "+94000000000" } });
+    // A copy sent by a still-running main computer just before the restart.
+    const late = async () => { P.writeJson(file, copy); return { up: true, firewall: true }; };
+    ok((await takeover.run(deps({ restart: late }))) === true && P.readSettings().role === "main" && !fs.existsSync(file), "Yes makes it the main computer and uses the copy up, even one that arrives late");
     ok(fs.readdirSync(P.WEBSITE_DIR).some((d) => d.startsWith("before-takeover-")), "what was there before is kept aside");
     ok((await takeover.run(deps())) === false && /already the main computer/.test(said.pop()), "a second press only says so");
 

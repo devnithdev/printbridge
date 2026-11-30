@@ -23,6 +23,14 @@ function forgetRememberedServer() {
   P.removeJson(path.join(P.OUTBOX_DIR, "server.json"));
 }
 
+// A standby copy of a main computer this one no longer belongs to must not be
+// there to take over from. (Its key stays, so the same main computer, chosen
+// by another address, still knows this one.)
+function forgetStandbyCopy() {
+  P.removeJson(require("../../agent/lib/standbycopy").COPY_FILE(P.WEBSITE_DIR));
+  P.removeJson(path.join(P.PRINTER_DIR, "standby-status.json"));
+}
+
 // choices: { role, name, server, foundid, takeover ("1" = make this the only main computer) }
 async function applyChoices(choices) {
   choices = Object.assign({}, choices, { role: String(choices.role || "").trim().toLowerCase() });
@@ -40,6 +48,7 @@ async function applyChoices(choices) {
     // different main address at the same time - and once it's gone,
     // tellMainComputer() below would have had nothing left to read the old
     // main's address from, and would silently never run.
+    forgetStandbyCopy();
     if (config) {
       await require("./uninstall").tellMainComputer();
       P.removeJson(configFile);
@@ -61,6 +70,7 @@ async function applyChoices(choices) {
     if (typedDiffers || foundDiffers) {
       P.removeJson(configFile);
       forgetRememberedServer();
+      forgetStandbyCopy();
       console.log("This computer will connect to the new main computer.");
     }
   }

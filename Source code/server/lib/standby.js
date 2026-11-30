@@ -14,7 +14,6 @@ const REFRESH_MS = 5 * 60 * 1000;
 
 let deps = null; // { agents, remote, claimAt, port }
 let publicKey = null; // the chosen computer's, while it is connected
-let savedAt = 0;
 let sentHash = "";
 let sentAt = 0;
 let wrongKey = false;
@@ -88,7 +87,9 @@ function onMessage(agentId, message) {
     publicKey = wrongKey ? null : message.publicKey;
     try { push(true); } catch (err) { console.log("Couldn't send the standby copy: " + err.message); }
   } else if (message.type === "standby-saved") {
-    savedAt = Date.now();
+    // Kept, so a restart (or the standby being off) doesn't say there is no copy.
+    db.standby.copiedAt = Date.now();
+    save();
   }
 }
 
@@ -100,7 +101,6 @@ function choose(agentId) {
   db.standbyOff = off;
   db.standby = agentId ? { agentId, keyPrint: "", address: deps.agents.addressOf(agentId), chosenAt: Date.now() } : null;
   publicKey = null;
-  savedAt = 0;
   sentHash = "";
   wrongKey = false;
   save();
@@ -112,7 +112,7 @@ function choose(agentId) {
 function status(agentId) {
   if (!chosen(agentId)) return null;
   return {
-    copiedAt: savedAt,
+    copiedAt: db.standby.copiedAt || 0,
     problem: wrongKey ? "Its key has changed, so nothing is being copied. Press Stop, then Make standby again." : "",
   };
 }

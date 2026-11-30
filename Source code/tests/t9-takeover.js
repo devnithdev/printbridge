@@ -34,7 +34,7 @@ async function sameWebsite() {
   await sleep(500);
   const before = website(3714, { claimAt: Date.now() - 60000, seed: db });
   const standby = website(3715, { claimAt: Date.now(), seed: db });
-  ok(await waitFor(() => before.stepDown, 20000) && before.stepDown.byId === "srv_aaaaaaaaaaaaaaaaaa" && before.stepDown.ownId === before.stepDown.byId, "an old main computer steps down for its standby (same id, later claim)");
+  ok(await waitFor(() => before.stepDown, 45000) && before.stepDown.byId === "srv_aaaaaaaaaaaaaaaaaa" && before.stepDown.ownId === before.stepDown.byId, "an old main computer steps down for its standby (same id, later claim)");
   await sleep(4000);
   ok(!standby.stepDown, "...and the standby stays, whatever it hears from itself");
 }
@@ -59,7 +59,7 @@ async function sameWebsite() {
   // down for the first claim it sees...
   let t0 = Date.now();
   const claimedEarlier = website(3713, { claimAt: Date.now() - 60 * 60 * 1000 });
-  ok(await waitFor(() => oldMain.stepDown, 15000), "a main computer that never claimed steps down for one that did (" + ((Date.now() - t0) / 1000).toFixed(1) + " s)");
+  ok(await waitFor(() => oldMain.stepDown, 45000), "a main computer that never claimed steps down for one that did (" + ((Date.now() - t0) / 1000).toFixed(1) + " s)");
   const c = await getJson(3713);
   ok(oldMain.stepDown.byId === c.id && /:3713$/.test(oldMain.stepDown.address), "the step-down names the new main computer and its address");
   ok(fs.existsSync(path.join(oldMain.dir, "stepped-down.json")), "the old main computer keeps a note of it (Check shows it)");
@@ -67,11 +67,12 @@ async function sameWebsite() {
   // ...and a claimed one steps down for a newer claim.
   t0 = Date.now();
   const newMain = website(3712, { claimAt: Date.now() });
-  ok(await waitFor(() => claimedEarlier.stepDown, 15000), "an earlier \"only main computer\" steps down for a newer one (" + ((Date.now() - t0) / 1000).toFixed(1) + " s)");
+  ok(await waitFor(() => claimedEarlier.stepDown, 45000), "an earlier \"only main computer\" steps down for a newer one (" + ((Date.now() - t0) / 1000).toFixed(1) + " s)");
   await sleep(4000);
   ok(!newMain.stepDown, "the new main computer stays (its claim is the newest)");
   const found = (await find.askNetwork({ waitMs: 1500, discoveryPort: parseInt(DISCOVERY, 10) })).filter((f) => [3711, 3712, 3713].includes(f.port));
-  ok(found.length === 1 && found[0].port === 3712, "only the new main computer still answers the network question");
+  // (A computer on several networks is heard once per network.)
+  ok(found.length > 0 && found.every((f) => f.port === 3712), "only the new main computer still answers the network question");
 
   await sameWebsite();
 

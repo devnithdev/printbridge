@@ -361,7 +361,9 @@ function choiceCell(printer, choices, current, endpoint, groupLabel, found) {
 
 function ago(ms) {
   const m = Math.round((Date.now() - ms) / 60000);
-  return m < 1 ? "just now" : m === 1 ? "1 minute ago" : m + " minutes ago";
+  if (m < 1) return "just now";
+  const [n, unit] = m < 120 ? [m, "minute"] : m < 2880 ? [Math.round(m / 60), "hour"] : [Math.round(m / 1440), "day"];
+  return n + " " + unit + (n === 1 ? "" : "s") + " ago";
 }
 
 async function loadComputers() {
