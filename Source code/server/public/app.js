@@ -1000,7 +1000,9 @@ function renderPageView() {
   stage.innerHTML = "";
   const paper = document.createElement("div");
   paper.className = "paper big";
-  const maxW = Math.min(stage.clientWidth || 600, 900) - 8;
+  const cs = typeof getComputedStyle === "function" ? getComputedStyle(stage) : null;
+  const pad = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 28;
+  const maxW = Math.max(120, Math.min((stage.clientWidth || 600) - pad, 900) - 8);
   const maxH = Math.max(window.innerHeight - 190, 240);
   const width = Math.min(maxW, maxH * place.ratio);
   paper.style.width = width + "px";

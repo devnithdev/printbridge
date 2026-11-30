@@ -30,4 +30,8 @@ for (const page of [1, 1, 2]) {
 }
 box.closePageView();
 ok(ids.pvStage.children.length === 0, "closing an already closed view is harmless");
+ids.pvStage.clientWidth = 339;
+box.openPageView(1);
+ok(parseFloat(ids.pvStage.children[0].style.width) <= 339 - 28, "large page view fits inside padded narrow stage");
+box.closePageView();
 console.log(n + " checks passed");
