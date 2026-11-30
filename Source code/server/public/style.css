@@ -621,6 +621,10 @@ button.linklike:hover { background: none; color: var(--accent-text); filter: bri
 
 /* one page, large */
 .page-view { z-index: 60; }
+/* Turn the paper over: it can arrive at any moment, so it goes on top of everything. */
+#flipDialog { z-index: 70; }
+#flipTitle:focus { outline: none; }
+#flipMessage:empty { display: none; }
 .pv-box { max-width: 980px; height: 94vh; height: 94dvh; max-height: none; }
 .pv-stage {
   flex: 1; min-height: 0; overflow: auto;

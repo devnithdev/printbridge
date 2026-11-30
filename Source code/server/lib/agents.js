@@ -9,6 +9,7 @@
 // stranger pretending to BE one of your printer computers.
 
 const { EventEmitter } = require("events");
+const os = require("os");
 const path = require("path");
 const { db, save, DATA_FILE } = require("./store");
 const durable = require("../../agent/lib/durable");
@@ -21,10 +22,23 @@ const events = new EventEmitter();
 const socketsByAgentId = new Map(); // agentId -> WebSocket
 const agentIdBySocket = new Map(); // WebSocket -> agentId
 const addresses = new Map(); // agentId -> its address on the office network
+const connectedFrom = new Map(); // agentId -> where it connected from, this computer's own included
 
 // "" when it isn't one other devices could use (this computer itself, or IPv6).
 function addressOf(agentId) {
   return addresses.get(agentId) || "";
+}
+
+const isLoopback = (ip) => ip === "::1" || ip.startsWith("127.");
+
+// Is a request from this address made at that agent's own computer? The main
+// computer's agent connects to itself, so any address of this computer counts.
+function isAt(agentId, requestIp) {
+  const ip = String(requestIp || "").replace(/^::ffff:/, "");
+  const at = connectedFrom.get(agentId);
+  if (!ip || !at || !socketsByAgentId.has(agentId)) return false; // switched off: its address may be someone else's now
+  if (!isLoopback(at)) return ip === at;
+  return isLoopback(ip) || Object.values(os.networkInterfaces()).flat().some((i) => i.address === ip);
 }
 
 function printerId(agentId, printerName) {
@@ -417,6 +431,7 @@ function handleConnection(socket, request) {
       agent.version = message.version || "";
       agent.standbyReady = message.standby === true; // a Windows printer computer new enough to be the standby
       if (/^\d+\.\d+\.\d+\.\d+$/.test(from) && !from.startsWith("127.")) addresses.set(agent.id, from);
+      connectedFrom.set(agent.id, from);
       save();
 
       const printerList = Array.isArray(message.printers) ? message.printers : [];
@@ -532,4 +547,5 @@ module.exports = {
   findAgentByToken,
   printerId,
   addressOf,
+  isAt,
 };

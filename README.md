@@ -37,7 +37,7 @@ One main computer runs the printing page, computers with printers share them, an
 * **Smart print preview & queue**: Page-by-page visual preview, printer cards that show the maker, kind (inkjet, laser, dot matrix, receipt) and colour or black & white, and live queue tracking. A print goes only to the printer you chose.
 * **A bucket for later**: Add files to your own bucket and print them all together when you are ready. The queue goes by the moment you press Print, not by when a file was added. Anything held more than an hour is thrown away.
 * **Time to change your mind**: After Print there are 7 seconds to Cancel, Edit or press Print now.
-* **Both sides, with or without a duplex unit**: Each printer card says whether it prints both sides by itself, by hand or one side only. For a printer that can't turn the paper over, PrintBridge prints the fronts, shows how to turn the stack, then prints the backs.
+* **Both sides, with or without a duplex unit**: Each printer card says whether it prints both sides by itself, by hand or one side only. For a printer that can't turn the paper over, PrintBridge prints the fronts, shows how to turn the stack, then prints the backs. That box opens on your device and on the computer the printer is connected to; Continue on either one.
 * **Out of order**: Mark a broken printer on Printers & setup. It stays on the print page, greyed out, and nothing is sent to it until it is marked working again.
 * **Clear names**: Rename a printer on Printers & setup ("Front desk laser"). Everyone sees the new name; the printer keeps its own name behind the scenes. Names, colour, both sides, hidden and out-of-order choices are kept through updates and restarts.
 * **Contact IT**: Add your office's IT person once on the main computer (Setup asks, or later on Printers & setup). Their call, WhatsApp and email buttons appear under **Need help?**, on error messages and on each computer's Check page, which can also save a **problem report** (printed file names left out) to send them.
@@ -108,6 +108,7 @@ node t24-settings-survive.js
 node t25-fixes.js
 node t26-it-contact.js
 node t27-standby.js
+node t28-turn-over.js
 ```
 
 `tests/README.md` lists every test, including t2, t4, t5, t6, t8 and t9, which look for other computers on the network or take longer, and run before bigger changes. CI leaves them out, and t4, t5 and t6 need a real network card. There is no t7.

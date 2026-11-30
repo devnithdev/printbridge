@@ -4,6 +4,32 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.25": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Both sides by hand: the “turn the paper over” box now also opens on the computer the printer is connected to.",
+        "Press Continue there or on your own device. The back sides print even if your phone has gone to sleep.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "අතින් දෙපැත්තම මුද්‍රණය: “කඩදාසිය අනිත් පැත්ත හරවන්න” කවුළුව දැන් මුද්‍රණ යන්ත්‍රය සම්බන්ධ පරිගණකයේත් විවෘත වේ.",
+        "එහිදී හෝ ඔබේ උපාංගයෙන් “Continue” ඔබන්න. ඔබේ දුරකථනය නිද්‍රාවට ගොස් තිබුණත් පිටුපස පැති මුද්‍රණය වේ.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "கையால் இருபுறமும் அச்சிடுதல்: “காகிதத்தைத் திருப்புங்கள்” பெட்டி இப்போது அச்சுப்பொறி இணைக்கப்பட்ட கணினியிலும் திறக்கும்.",
+        "அங்கே அல்லது உங்கள் சாதனத்தில் “Continue” அழுத்துங்கள். உங்கள் தொலைபேசி உறக்கத்தில் இருந்தாலும் பின்பக்கங்கள் அச்சாகும்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.24": {
     en: {
       title: "What's new in PrintBridge",

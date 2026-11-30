@@ -390,6 +390,7 @@ function start() {
   log.line("Watching for printouts sent to the \"" + B.NAME + "\" printer.");
   keepWebsiteFound(log);
   itContact.keepFresh(findWebsite);
+  require("./flipwatch").start(findWebsite, (url) => request("GET", url, null, 3000));
   // On a Mac the printer sends each printout here rather than writing the
   // file itself, so this listens for them; on Windows it does nothing.
   vprinter.startCapture(log);

@@ -29,10 +29,11 @@ const convert = require("./lib/convert");
 const help = require("./lib/help");
 const itContact = require("./public/itcontact");
 const standby = require("./lib/standby");
+const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.24";
+const VERSION = "4.2.25";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -395,17 +396,33 @@ app.post("/api/print", upload.single("file"), handleAsync(async (req, res) => {
   // "true" (4.2.6 pages) or "same" = same kind only; "other" = inkjet and
   // laser may also stand in for each other.
   const tryOther = String(req.body.tryOtherPrinter || "");
-  const allowFailover = tryOther === "true" || tryOther === "same" || tryOther === "other";
+  // (Never by hand: the backs must go to the printer holding the fronts.)
+  const allowFailover = !req.body.backPages && (tryOther === "true" || tryOther === "same" || tryOther === "other");
   const allowOtherKind = tryOther === "other";
+
+  // Both sides by hand: these are the front sides, and backPages the ones to
+  // print once somebody has turned the paper over (see lib/flips.js).
+  const asked = String(req.body.backPages || "");
+  const backPages = asked ? jobs.cleanOptions({ pageRanges: asked }).pageRanges : "";
+  if (asked && (!backPages || !fromHeld)) {
+    cleanup();
+    res.status(400).json({ error: "The back sides to print weren't understood." });
+    return;
+  }
 
   // Anything that is not already a PDF is converted here on the server.
   let storedPath;
   let originalName;
-  if (fromHeld && String(req.body.keepHeld) === "true") {
-    // Both sides by hand: the fronts print now, the backs after the paper
-    // is turned over - so this job gets its own copy and the file stays held.
+  let backsPath = "";
+  if (fromHeld && (backPages || String(req.body.keepHeld) === "true")) {
+    // The fronts print now, the backs later - so this job gets its own copy and
+    // the file stays held. (keepHeld: pages loaded before 4.2.25 send the backs themselves.)
     storedPath = path.join(UPLOAD_DIR, newId("f") + ".pdf");
     fs.copyFileSync(fromHeld.storedPath, storedPath);
+    if (backPages) {
+      backsPath = path.join(UPLOAD_DIR, newId("f") + ".pdf");
+      fs.copyFileSync(fromHeld.storedPath, backsPath);
+    }
     originalName = fromHeld.originalName;
   } else if (fromHeld) {
     held.take(fromHeld.id);
@@ -449,10 +466,42 @@ app.post("/api/print", upload.single("file"), handleAsync(async (req, res) => {
     job.triedPrinterIds.push(printer.id);
   }
 
+  const flip = backPages ? flips.add({ job, uploadId: fromHeld.id, storedPath: backsPath, backPages, ip: req.ip }) : null;
+
   jobs.dispatch(job);
 
-  res.json({ ok: true, job: jobs.publicJob(job, req.deviceId) });
+  res.json({ ok: true, job: jobs.publicJob(job, req.deviceId), flipId: flip ? flip.id : undefined });
 }));
+
+// "Now turn the paper over": seen and answered by whoever sent it, or at the
+// computer the printer is plugged into. To anyone else there is nothing here.
+const viewer = (req) => ({ deviceId: req.deviceId, ip: req.ip });
+const findFlip = (req, res) => {
+  const flip = flips.find(req.params.id, viewer(req));
+  if (!flip) res.status(404).json({ error: "That one isn't waiting any more." });
+  return flip;
+};
+
+app.get("/api/flips", (req, res) => {
+  res.json(flips.waiting(viewer(req)));
+});
+
+app.get("/api/flips/:id", (req, res) => {
+  const flip = findFlip(req, res);
+  if (flip) res.json(flips.view(flip, viewer(req)));
+});
+
+app.post("/api/flips/:id/answer", (req, res) => {
+  const flip = findFlip(req, res);
+  if (!flip) return;
+  try {
+    flips.answer(flip, !!(req.body && req.body.yes === true));
+  } catch (err) {
+    res.status(409).json({ error: err.message });
+    return;
+  }
+  res.json(flips.view(flip, viewer(req)));
+});
 
 // The agent downloads the file through this link. The link only works with
 // the right one-time token AND the agent's own token, and it stops working
@@ -708,6 +757,7 @@ app.post("/api/manage/printers/:id/clear-queue", onlyOnMainComputer, (req, res) 
     return;
   }
   const cancelled = jobs.clearPrinter(printer);
+  flips.clearPrinter(printer.id);
   res.json({ ok: true, cancelled, computerOnline: agents.isOnline(printer.agentId) });
 });
 
@@ -1088,6 +1138,7 @@ setInterval(() => {
 setInterval(() => {
   held.sweep();
   jobs.expireOld();
+  flips.expire();
   remote.expireOld();
 }, 60 * 1000);
 

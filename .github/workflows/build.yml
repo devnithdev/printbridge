@@ -65,6 +65,7 @@ jobs:
           node t25-fixes.js
           node t26-it-contact.js
           node t27-standby.js
+          node t28-turn-over.js
 
   windows:
     name: Windows installer

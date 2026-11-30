@@ -247,9 +247,11 @@ async function refreshAddress() {
   // so reloading the page doesn't open it again.
   const params = new URLSearchParams(window.location.search);
   const incoming = params.get("upload");
-  if (incoming) {
+  const toTurn = params.get("flip"); // "turn the paper over", opened on the printer's computer
+  if (incoming || toTurn) {
     try { history.replaceState(null, "", window.location.pathname); } catch (err) { /* old browser */ }
   }
+  if (toTurn) openFlip(toTurn);
 
   // First time on this device: ask what to call them.
   if (!myName()) {
@@ -1373,8 +1375,10 @@ function setupPrintModal() {
   $("countdownNow").addEventListener("click", () => sendPrints(stopCountdown()));
   $("countdownEdit").addEventListener("click", editCountdown);
   $("countdownCancel").addEventListener("click", cancelCountdown);
-  $("flipContinue").addEventListener("click", () => flipAnswer && flipAnswer(true));
-  $("flipStop").addEventListener("click", () => flipAnswer && flipAnswer(false));
+  $("flipContinue").addEventListener("click", () => answerFlip(true));
+  $("flipStop").addEventListener("click", () => answerFlip(false));
+  // Answered on the other screen: this box closes too.
+  setInterval(() => { if (flipShown) checkFlips(); }, 3000);
   $("optRanges").addEventListener("input", onRangesTyped);
   $("optRanges").addEventListener("blur", renderRangesField);
   setupSegments();
@@ -1501,7 +1505,7 @@ async function sendPrints(plan) {
   let sent = 0;
 
   const byHand = common.sides === HAND_FLIP;
-  const send = (entry, pageRanges, keepHeld) => api("/api/print", {
+  const send = (entry, pageRanges, backPages) => api("/api/print", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -1510,7 +1514,7 @@ async function sendPrints(plan) {
       options: Object.assign({}, common, byHand ? { sides: "one-sided" } : {}, { pageRanges }),
       tryOtherPrinter: byHand ? "false" : tryOtherPrinter, // the backs must go to the same printer
       label,
-      keepHeld,
+      backPages,
     }),
   });
 
@@ -1521,16 +1525,23 @@ async function sendPrints(plan) {
       }
       const halves = byHand ? handFlipHalves(entry) : null;
       if (!halves || !halves.backs.length) {
-        await send(entry, halves ? halves.fronts.join(",") : rangesText(entry.chosen), false);
+        await send(entry, halves ? halves.fronts.join(",") : rangesText(entry.chosen));
       } else {
         box.className = "modal-message";
         box.textContent = "Printing the front sides of " + entry.name + "...";
-        const first = await send(entry, halves.fronts.join(","), true);
-        const how = await waitForJob(first.job.id);
-        if (how !== "done") throw new Error("The front sides " + (how === "too slow" ? "didn't finish in 15 minutes" : how === "cancelled" ? "were cancelled" : "didn't print") + ", so the backs weren't sent.");
-        if (!(await askToFlip(entry.name, halves.backs.length))) throw new Error("Only the front sides were printed.");
-        box.textContent = "Printing the back sides of " + entry.name + "...";
-        await send(entry, halves.backs.join(","), false);
+        const first = await send(entry, halves.fronts.join(","), halves.backs.join(","));
+        // The website sends the backs once somebody presses Continue, here or at
+        // the printer. Waiting for that keeps the next file off this stack.
+        const end = await waitForFlip(first.flipId, () => {
+          box.textContent = "Turn the paper over for " + entry.name + ", then press Continue.";
+        });
+        if (end.state !== "continued") {
+          throw new Error(end.state === "stopped" ? "Only the front sides were printed."
+            : end.state === "expired" ? "Nobody pressed Continue within an hour, so only the front sides were printed."
+            : end.state === "lost" ? "The printing website restarted or couldn't be reached, so check whether the back sides printed."
+            : end.state === "slow" ? "The front sides haven't printed after 15 minutes. If they do, the box to turn the paper over will still appear."
+            : "The front sides " + (end.frontStatus === "cancelled" ? "were cancelled" : "didn't print") + ", so the backs weren't sent.");
+        }
       }
       entry.printed = true;
       sent += 1;
@@ -1596,26 +1607,97 @@ function handFlipHalves(entry) {
   };
 }
 
-// "done", "failed", "cancelled" or "too slow".
-async function waitForJob(jobId) {
-  const until = Date.now() + 15 * 60 * 1000;
-  while (Date.now() < until) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    const mine = await api("/api/my-jobs").catch(() => []);
-    const job = mine.find((j) => j.id === jobId);
-    if (job && ["done", "failed", "cancelled"].includes(job.status)) return job.status;
+// The box shows for what this device sent, and for anything waiting at the
+// printer this computer has. The first answer, on either screen, counts.
+let flipShown = null; // the one in the box
+let flipAsked = ""; // opened for this one (?flip=...), so it goes first
+const flipAnswered = new Set(); // answered on this screen
+let flipChecking = false;
+let flipAgain = false;
+
+async function checkFlips() {
+  if (flipChecking) { flipAgain = true; return; }
+  flipChecking = true;
+  try {
+    let list = await api("/api/flips").catch(() => null);
+    if (Array.isArray(list)) {
+      list = list.filter((f) => !flipAnswered.has(f.id)); // an answer older than ours
+      const next = (flipShown && list.find((f) => f.id === flipShown.id)) ||
+        list.find((f) => f.id === flipAsked) || list[0];
+      if (next) showFlip(next);
+      else if (flipShown) {
+        if (!flipShown.mine) setPageMessage("That one is no longer waiting: it was answered on another screen, or cleared.", "ok");
+        hideFlip();
+      }
+    }
+  } finally {
+    flipChecking = false;
+    if (flipAgain) { flipAgain = false; checkFlips(); }
   }
-  return "too slow";
 }
 
-let flipAnswer = null;
-function askToFlip(name, backs) {
-  $("flipWhat").textContent = name + ": " + backs + (backs === 1 ? " back side" : " back sides") + " to print.";
+function showFlip(flip) {
+  if (flipShown && flipShown.id === flip.id) return;
+  flipShown = flip;
+  $("flipWhat").textContent = flip.fileName + (flip.mine ? "" : " from " + flip.label) + " on " + flip.printerName + ": " +
+    flip.backs + (flip.backs === 1 ? " back side" : " back sides") + " to print.";
+  $("flipMessage").textContent = "";
+  $("flipContinue").disabled = $("flipStop").disabled = false;
   $("flipDialog").hidden = false;
-  $("flipContinue").focus();
-  return new Promise((resolve) => {
-    flipAnswer = (yes) => { $("flipDialog").hidden = true; flipAnswer = null; resolve(yes); };
-  });
+  // A box that opened by itself never has a button ready under the Enter key.
+  $(flip.mine && flip.id !== flipAsked ? "flipContinue" : "flipTitle").focus();
+}
+
+function hideFlip() {
+  flipShown = null;
+  $("flipDialog").hidden = true;
+}
+
+async function answerFlip(yes) {
+  const flip = flipShown;
+  if (!flip) return;
+  $("flipContinue").disabled = $("flipStop").disabled = true;
+  try {
+    const now = await api("/api/flips/" + flip.id + "/answer", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yes }),
+    });
+    flipAnswered.add(flip.id);
+    hideFlip();
+    if (now.state !== (yes ? "continued" : "stopped")) {
+      setPageMessage(now.state === "failed" ? "The back sides couldn't be sent. Print it again." : "That one had already been answered on another screen.", "warn");
+    }
+  } catch (err) {
+    $("flipMessage").textContent = err.message;
+    $("flipContinue").disabled = $("flipStop").disabled = false;
+  }
+  checkFlips();
+}
+
+// Opened by the program on the printer's computer, perhaps for one already answered.
+async function openFlip(id) {
+  flipAsked = id;
+  const flip = await api("/api/flips/" + encodeURIComponent(id)).catch(() => null);
+  if (!flip || flip.state !== "turn") setPageMessage("That one has already been answered. Nothing more to do here.", "ok");
+  checkFlips();
+}
+
+// Until it is settled: { state: "continued" | "stopped" | "failed" | "expired" | "lost" },
+// or "slow" when the front sides haven't printed after 15 minutes: this screen is
+// freed, and the box still comes if they do.
+async function waitForFlip(id, onTurn) {
+  const started = Date.now();
+  while (Date.now() - started < 75 * 60 * 1000) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    let response = null;
+    try { response = await fetch("/api/flips/" + id); } catch (err) { continue; }
+    if (response.status === 404) return { state: "lost" };
+    const flip = response.ok ? await response.json().catch(() => null) : null;
+    if (!flip) continue;
+    if (flip.state === "turn") { onTurn(); checkFlips(); }
+    else if (flip.state !== "printing") { checkFlips(); return flip; }
+    else if (Date.now() - started > 15 * 60 * 1000) return { state: "slow" };
+  }
+  return { state: "lost" };
 }
 
 // --- the bucket -------------------------------------------------------------
@@ -1729,7 +1811,7 @@ function setupNameModal() {
 function setupEscapeToClose() {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    if (!$("flipDialog").hidden) { if (flipAnswer) flipAnswer(false); return; }
+    if (!$("flipDialog").hidden) return; // only its own buttons: a stray key mustn't stop a print
     if (!$("whatsNewModal").hidden) { $("whatsNewModal").hidden = true; return; }
     if (!$("sendCountdown").hidden) { editCountdown(); return; }
     if (!$("pageView").hidden) { closePageView(); return; }
@@ -2054,6 +2136,7 @@ function listenForLiveUpdates() {
 
   source.addEventListener("queue", (event) => {
     try { renderQueue(JSON.parse(event.data)); } catch (err) { /* ignore */ }
+    checkFlips(); // some front sides may just have finished
   });
 
   source.addEventListener("help", (event) => {
