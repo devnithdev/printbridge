@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 let addresses = [];
 let nameUrl = null;
 let current = null; // the address on the sign now
+let backupUrl = ""; // the standby computer: where the page is if it takes over
 
 // The smaller sizes print a whole A4 sheet of the same label, to cut out.
 const SHEETS = { card: 4, sticker: 12, mini: 30 };
@@ -24,6 +25,7 @@ const PRINT_TEXT = { wall: "Print this sign", card: "Print the desk cards", stic
   }
 
   addresses = buildAddressList(where);
+  backupUrl = (where && where.standby && where.standby.url) || "";
 
   if (!addresses.length) {
     $("pageMessage").hidden = false;
@@ -133,9 +135,9 @@ const WALL = {
   }
 };
 const SMALL = {
-  en: { label: "Scan to print", or: "or" },
-  si: { label: "මුද්‍රණයට ස්කෑන් කරන්න", or: "නැතහොත්" },
-  ta: { label: "அச்சிட ஸ்கேன் செய்யுங்கள்", or: "அல்லது" }
+  en: { label: "Scan to print", or: "or", backup: "If this doesn't open, try" },
+  si: { label: "මුද්‍රණයට ස්කෑන් කරන්න", or: "නැතහොත්", backup: "මෙය විවෘත නොවේ නම්:" },
+  ta: { label: "அச்சிட ஸ்கேன் செய்யுங்கள்", or: "அல்லது", backup: "இது திறக்கவில்லை என்றால்:" }
 };
 
 // One language for every sign. English is whatever the page itself says, kept
@@ -187,6 +189,9 @@ function useAddress(address) {
   $("posterAddress").textContent = address.url.replace(/^https?:\/\//, "");
   drawQr(address.url);
   showSize();
+
+  $("posterBackup").hidden = !backupUrl || backupUrl === address.url;
+  $("posterBackup").textContent = SMALL[signLanguage()].backup + " " + backupUrl.replace(/^https?:\/\//, "");
 
   // The name (like clenol-pc-5.local:3000) is only a second line: Android
   // often can't find .local names, so the QR code and main line stay numbers.

@@ -26,6 +26,8 @@ const EMPTY = {
   helpAlerts: [], // { id, label, message, createdAt, resolved, resolvedAt }
   itContact: null, // { name, phone, whatsapp, email } - see public/itcontact.js
   itContactSetupAt: 0, // when the one last typed into Setup was taken
+  standby: null,  // { agentId, keyPrint, address, chosenAt } - see lib/standby.js
+  standbyOff: [], // computers still to be told they are no longer the standby
 };
 
 fs.mkdirSync(DATA_DIR, { recursive: true });

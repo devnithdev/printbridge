@@ -20,6 +20,12 @@ const events = new EventEmitter();
 // a connection cannot survive a restart anyway.
 const socketsByAgentId = new Map(); // agentId -> WebSocket
 const agentIdBySocket = new Map(); // WebSocket -> agentId
+const addresses = new Map(); // agentId -> its address on the office network
+
+// "" when it isn't one other devices could use (this computer itself, or IPv6).
+function addressOf(agentId) {
+  return addresses.get(agentId) || "";
+}
 
 function printerId(agentId, printerName) {
   return agentId + "::" + printerName;
@@ -358,7 +364,8 @@ function canPrintTo(printer) {
 
 // --- WebSocket handling -------------------------------------------------
 
-function handleConnection(socket) {
+function handleConnection(socket, request) {
+  const from = String((request && request.socket && request.socket.remoteAddress) || "").replace(/^::ffff:/, "");
   let authenticated = false;
 
   // An agent that does not say hello with a valid token within 45 seconds
@@ -408,6 +415,8 @@ function handleConnection(socket) {
       if (message.agentName) agent.name = String(message.agentName).slice(0, 60);
       agent.platform = message.platform || "unknown";
       agent.version = message.version || "";
+      agent.standbyReady = message.standby === true; // a Windows printer computer new enough to be the standby
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(from) && !from.startsWith("127.")) addresses.set(agent.id, from);
       save();
 
       const printerList = Array.isArray(message.printers) ? message.printers : [];
@@ -436,6 +445,12 @@ function handleConnection(socket) {
       if (agent) {
         rememberPrinters(agent, Array.isArray(message.printers) ? message.printers : []);
       }
+      return;
+    }
+
+    // The standby computer's key, and what it has saved (see lib/standby.js).
+    if (typeof message.type === "string" && message.type.startsWith("standby-")) {
+      events.emit("standby", agentId, message);
       return;
     }
 
@@ -516,4 +531,5 @@ module.exports = {
   kindOf,
   findAgentByToken,
   printerId,
+  addressOf,
 };

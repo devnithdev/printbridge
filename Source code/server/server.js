@@ -28,6 +28,7 @@ const jobs = require("./lib/jobs");
 const convert = require("./lib/convert");
 const help = require("./lib/help");
 const itContact = require("./public/itcontact");
+const standby = require("./lib/standby");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
@@ -180,8 +181,13 @@ function watchForTakeover() {
     try {
       const mine = claimAt();
       const latest = Date.now() + CLAIM_SLACK_MS;
+      // A later claim with this website's own id is the standby computer that
+      // took over from it. This computer's own answers never count (a Setup run
+      // can write a newer claim while this website is still running).
+      const here = new Set(Object.values(os.networkInterfaces()).flat().map((i) => i.address));
       const rivals = (await find.askNetwork({ waitMs: 2000 }))
-        .filter((f) => f.id && f.id !== db.serverId && f.claimAt > mine && f.claimAt <= latest)
+        .filter((f) => f.id && !(f.id === db.serverId && f.port === PORT && here.has(f.host)))
+        .filter((f) => f.claimAt > mine && f.claimAt <= latest)
         .sort((a, b) => b.claimAt - a.claimAt);
       for (const rival of rivals) {
         // Checked over the network, not just believed: the same website, with
@@ -743,8 +749,31 @@ app.get("/api/manage/computers", (req, res) => {
       online: agents.isOnline(a.id),
       lastSeenAt: a.lastSeenAt || 0,
       createdAt: a.createdAt,
+      standbyReady: !!a.standbyReady,
+      standby: standby.status(a.id),
     }))
   );
+});
+
+// Which printer computer is the standby: it keeps a copy of these settings and
+// can take over. Chosen on the main computer only - the copy holds the remote
+// printing keys.
+app.post("/api/manage/computers/:id/standby", onlyOnMainComputer, (req, res) => {
+  const agent = db.agents.find((a) => a.id === req.params.id);
+  if (!agent) {
+    res.status(404).json({ error: "No such computer." });
+    return;
+  }
+  if (req.body && req.body.on === false) {
+    if (standby.status(agent.id)) standby.choose(null);
+  } else {
+    if (!agent.standbyReady) {
+      res.status(400).json({ error: "That computer can't be the standby. It needs to be a Windows printer computer with the latest PrintBridge, switched on." });
+      return;
+    }
+    standby.choose(agent.id);
+  }
+  res.json({ ok: true });
 });
 
 // Adding a printer computer hands back a token exactly once. The agent
@@ -781,6 +810,7 @@ app.post("/api/agent/leave", (req, res) => {
 function removeComputer(id) {
   const index = db.agents.findIndex((a) => a.id === id);
   if (index === -1) return false;
+  if (standby.status(id)) standby.choose(null);
   const [agent] = db.agents.splice(index, 1);
   const gone = new Set();
   for (let i = db.printers.length - 1; i >= 0; i--) {
@@ -876,6 +906,7 @@ function whereInfo(req) {
     addresses: addresses.map((a) => "http://" + a + ":" + PORT),
     hostnameUrl: hostname ? "http://" + hostname + ":" + PORT : null,
     best: addresses.length ? "http://" + addresses[0] + ":" + PORT : null,
+    standby: standby.where(), // where the page would be after a takeover
   };
 }
 
@@ -997,6 +1028,10 @@ remote.start({
   uploadDir: UPLOAD_DIR,
   log: (line) => console.log("  " + line),
 });
+standby.start({
+  agents, remote, claimAt, port: PORT,
+  address: () => { const a = localAddresses()[0]; return a ? "http://" + a + ":" + PORT : ""; },
+});
 
 app.use((err, req, res, next) => {
   if (req.file && req.file.path) fs.unlink(req.file.path, () => {});
@@ -1043,7 +1078,7 @@ function beginResponder() {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/agent", maxPayload: 1024 * 1024 });
 
-wss.on("connection", (socket) => agents.handleConnection(socket));
+wss.on("connection", (socket, request) => agents.handleConnection(socket, request));
 agents.startHeartbeat(wss);
 
 setInterval(() => {

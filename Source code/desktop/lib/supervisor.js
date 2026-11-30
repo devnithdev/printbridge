@@ -171,6 +171,10 @@ function runParts(kinds, settings, statusFile, label, onMessage) {
       env.OP_ROLE = settings.role;
       env.OP_NAME = settings.name;
       env.OP_SERVER = settings.server;
+      // The standby copy is only kept where the folder is closed to other
+      // people: a Windows printer computer run by the startup task.
+      if (P.IS_WINDOWS && settings.role === "printer" && P.readRecord().startupTask) env.OP_STANDBY_DIR = P.WEBSITE_DIR;
+      else delete env.OP_STANDBY_DIR;
     }
     return env;
   }
@@ -322,6 +326,17 @@ function applyStepDown(message) {
   let server = "";
   try { server = new URL(String(message.address || "")).host; } catch (err) { /* found by itself instead */ }
   P.writeSettings({ role: "printer", name: settings.name, server });
+  // Taken over by its own standby (same website id): that website already knows
+  // this computer, so it keeps its connection and isn't listed twice.
+  if (message.byId && message.byId === message.ownId && server) {
+    try {
+      const file = path.join(P.PRINTER_DIR, "config.json");
+      const config = P.readJson(file);
+      if (config) P.writeJson(file, Object.assign(config, { serverUrl: "ws://" + server + "/agent", serverName: message.byName || "" }));
+    } catch (err) {
+      /* it registers again instead */
+    }
+  }
   P.updateRecord({
     steppedDown: { at: message.at || Date.now(), byId: message.byId || "", byName: message.byName || "", address: message.address || "" },
   });

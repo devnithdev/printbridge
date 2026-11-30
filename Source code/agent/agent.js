@@ -22,6 +22,7 @@ const WebSocket = require("ws");
 
 const { listPrintersWithCapabilities } = require("./lib/printers");
 const durable = require("./lib/durable");
+const standbyCopy = require("./lib/standbycopy");
 const { printFile, waitUntilPrinterIdle, useDuplexStateFile, restorePendingDuplex } = require("./lib/print");
 const { printerHealth, clearPrinterQueue, STALE_MINUTES } = require("./lib/health");
 
@@ -39,6 +40,15 @@ const MANAGED = process.env.OFFICE_PRINTING_MANAGED === "1";
 const SETTINGS_DIR = process.env.PRINT_AGENT_DIR || BASE_DIR;
 
 const CONFIG_FILE = path.join(SETTINGS_DIR, "config.json");
+// Set by the background program on a Windows printer computer run by the
+// startup task: where a standby copy of the main computer's settings may be kept.
+const standbyKeeper = process.env.OP_STANDBY_DIR ? standbyCopy.keeper({
+  dir: process.env.OP_STANDBY_DIR,
+  statusFile: path.join(SETTINGS_DIR, "standby-status.json"),
+  send: (message) => send(message),
+  website: () => HTTP_BASE,
+  log: (line) => console.log(line),
+}) : null;
 const STATUS_FILE = path.join(SETTINGS_DIR, "status.json");
 const DOWNLOAD_DIR = path.join(SETTINGS_DIR, "downloads");
 const VERSION = "4.2.24";
@@ -643,6 +653,7 @@ function connect() {
       platform: os.platform() + " " + os.release(),
       version: VERSION,
       printers,
+      standby: !!standbyKeeper,
     });
 
     console.log(
@@ -673,6 +684,10 @@ function connect() {
     }
     if (message.type === "error") {
       console.log("Server said:", message.message);
+      return;
+    }
+    if (/^standby-/.test(String(message.type))) {
+      if (standbyKeeper) standbyKeeper.handle(message);
       return;
     }
     // Only this computer's own printers, and ids that are plain words: names and

@@ -294,6 +294,15 @@ async function collect(job) {
 async function reportFinished() {
   const keep = [];
   for (const t of state.tracking) {
+    // Taken over from another computer (see exportState): that job isn't here.
+    if (t.lost) {
+      try {
+        const message = "The office moved to its standby computer before this printed. Send it again.";
+        await report(t.relayId, "failed", message, false);
+        updateLog(t.relayId, { result: "failed", message });
+      } catch (err) { keep.push(t); }
+      continue;
+    }
     const job = deps.db.jobs.find((j) => j.id === t.jobId);
     if (!job) continue;
     if (job.status === "done" || job.status === "failed" || job.status === "cancelled") {
@@ -548,4 +557,13 @@ function pendingFiles() {
   return state.pending.map((e) => path.basename(e.filePath));
 }
 
-module.exports = { renamePrinter, findPrinter, expireOld, pendingFiles, isLocked, unlockSettings, lockSettings, start, stop, poll, status, connect, disconnect, addPerson, updatePerson, newCodeFor, removePerson, approve, reject, hashCode, newCode };
+// For the standby computer: everything, except that printouts still waiting or
+// printing here are only listed, so their senders can be told to send them again.
+function exportState() {
+  const copy = JSON.parse(JSON.stringify(state || blank()));
+  copy.tracking = copy.pending.concat(copy.tracking).map((e) => ({ relayId: e.relayId, lost: true }));
+  copy.pending = [];
+  return copy;
+}
+
+module.exports = { exportState, renamePrinter, findPrinter, expireOld, pendingFiles, isLocked, unlockSettings, lockSettings, start, stop, poll, status, connect, disconnect, addPerson, updatePerson, newCodeFor, removePerson, approve, reject, hashCode, newCode };

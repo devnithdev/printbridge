@@ -116,6 +116,20 @@ function showMessage(title, text) {
   return Promise.resolve({ ok: false });
 }
 
+// A Yes / No window (Windows). "No" is the button already chosen, so pressing
+// Enter by habit changes nothing. Resolves to true only for Yes.
+async function askYesNo(title, text) {
+  if (!P.IS_WINDOWS) return false;
+  const env = Object.assign({}, process.env, { PB_TITLE: title, PB_TEXT: text });
+  const r = await powershell(
+    "Add-Type -AssemblyName System.Windows.Forms; " +
+    "$o = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; " +
+    "[System.Windows.Forms.MessageBox]::Show($o, $env:PB_TEXT, $env:PB_TITLE, 'YesNo', 'Warning', 'Button2').ToString()",
+    { env, timeout: 10 * 60 * 1000 }
+  );
+  return r.ok && /\bYes\b/.test(r.stdout);
+}
+
 // The addresses other devices can use to reach this computer, best first:
 // ordinary office ranges (192.168.x, 10.x, 172.16-31.x) before anything
 // else, and virtual adapters (VirtualBox, Hyper-V, WSL, VPNs) last.
@@ -134,4 +148,4 @@ function lanAddresses() {
   return out.sort((a, b) => a.rank - b.rank).map((e) => e.address);
 }
 
-module.exports = { run, powershell, jsonList, openInBrowser, lanAddresses, consoleUser, showMessage };
+module.exports = { run, powershell, jsonList, openInBrowser, lanAddresses, consoleUser, showMessage, askYesNo };

@@ -178,6 +178,27 @@ function updatesRow(add) {
   add(true, "Up to date (version " + esc(VERSION) + ")", "Checked " + esc(ago(state.lastSuccessAt || state.lastCheckAt)) + `. New versions install by themselves.`);
 }
 
+// The standby computer's rows. note: whose copy and when; reachable: whether
+// that main computer answers now.
+function standbyRows(add, note, reachable, hasOffice) {
+  const main = esc(note.from || "the main computer");
+  const when = esc(new Date(note.at).toLocaleString());
+  const takeOver = `open the Start menu, find ${B.NAME} and choose "Make this the main computer"`;
+  if (!reachable) {
+    add(false, "The main computer can't be reached",
+      `If ${main} is broken or switched off, ${takeOver}. The copy of its settings is from ${when}.`);
+  } else if (Date.now() - note.at > 24 * 3600 * 1000) {
+    add(false, "The standby copy is old",
+      `It is from ${when}, but should refresh every few minutes. Restart ${B.NAME} on this computer and on ${main}.`);
+  } else {
+    add(true, "This computer is the standby main computer", `It has a copy of ${main}'s settings from ${when}. If that computer breaks, ${takeOver}.`);
+  }
+  if (!hasOffice) {
+    add(false, "After a takeover, Word, Excel and PowerPoint files and photos couldn't be printed",
+      "Install LibreOffice (free, from libreoffice.org) on this computer.");
+  }
+}
+
 async function gather(startIfStopped) {
   const settings = P.readSettings();
   const rows = []; // { ok: true|false|null, title, detail }
@@ -247,7 +268,15 @@ async function gather(startIfStopped) {
       esc((steppedDown.byName || "Another computer") + (steppedDown.address ? " (" + steppedDown.address + ")" : "")) +
         " was made the only main computer on " + esc(new Date(steppedDown.at || Date.now()).toLocaleString()) +
         ", so this one now shares its printers through it. To make this the main computer again, " + runSetupAgain +
-        ", choose the main computer and tick \"Make this the only main computer\".");
+        ", choose the main computer and tick \"Make this the only main computer\"." +
+        (P.IS_WINDOWS ? " Or choose this computer as the standby on the main computer, then use \"Make this the main computer\" in the Start menu here." : ""));
+  }
+
+  // This computer keeps a copy of the main computer's settings, ready to take over.
+  const standbyNote = P.IS_WINDOWS && settings.role === "printer" ? P.readJson(path.join(P.PRINTER_DIR, "standby-status.json")) : null;
+  if (standbyNote) {
+    const about = standbyNote.website ? await getJson(standbyNote.website + "/api/office-printing", 4000) : null;
+    standbyRows(add, standbyNote, !!(about && about.id === standbyNote.serverId), !!findSoffice());
   }
 
   if (settings.role === "main") {
@@ -255,7 +284,9 @@ async function gather(startIfStopped) {
     // Any other main computer still answering on this network?
     if (about) {
       try {
-        const others = (await require("../../agent/lib/find").askNetwork({ waitMs: 2000 })).filter((f) => f.id && f.id !== about.id);
+        // (An old main computer that the standby took over from has the same id but another claim.)
+        const others = (await require("../../agent/lib/find").askNetwork({ waitMs: 2000 }))
+          .filter((f) => f.id && (f.id !== about.id || (f.claimAt || 0) !== (about.claimAt || 0)));
         if (!others.length) {
           if (about.claimAt) add(true, "This is the only main computer on this network", "Any other main computer that is switched on later switches over to this one by itself.");
         } else {
@@ -465,4 +496,4 @@ async function runCheck(options) {
   return { file, report };
 }
 
-module.exports = { runCheck };
+module.exports = { runCheck, standbyRows };

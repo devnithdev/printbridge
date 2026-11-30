@@ -359,6 +359,11 @@ function choiceCell(printer, choices, current, endpoint, groupLabel, found) {
   return cell;
 }
 
+function ago(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? "just now" : m === 1 ? "1 minute ago" : m + " minutes ago";
+}
+
 async function loadComputers() {
   const list = await api("/api/manage/computers");
   const body = $("computerTable").querySelector("tbody");
@@ -376,7 +381,43 @@ async function loadComputers() {
       '<td><span class="dot ' + (computer.online ? "on" : "off") + '"></span>' +
       (computer.online ? "On" : "Off") + "</td>";
 
+    if (computer.standby) {
+      const note = document.createElement("div");
+      note.className = "hint standby-note" + (computer.standby.problem ? " bad" : "");
+      note.textContent = "Standby: " + (computer.standby.problem ||
+        (computer.standby.copiedAt ? "copied " + ago(computer.standby.copiedAt) : "waiting for its first copy"));
+      tr.lastElementChild.appendChild(note);
+    }
+
     const actions = document.createElement("td");
+    if (computer.standby || computer.standbyReady) {
+      const standby = document.createElement("button");
+      standby.className = "secondary";
+      standby.textContent = computer.standby ? "Stop standby" : "Make standby";
+      standby.setAttribute("aria-label", (computer.standby ? "Stop using as standby: " : "Make standby: ") + computer.name);
+      standby.onclick = async () => {
+        if (!computer.standby && !confirm(
+          "Make \"" + computer.name + "\" the standby?\n\n" +
+          "It keeps a copy of this main computer's settings, including the printing from anywhere keys, " +
+          "and can take over if this computer breaks. Only one computer is the standby.\n\n" +
+          "Afterwards, print the sign for the wall again: it then shows both addresses."
+        )) return;
+        standby.disabled = true;
+        try {
+          await api("/api/manage/computers/" + computer.id + "/standby", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: !computer.standby }),
+          });
+          setPageMessage(computer.standby ? computer.name + " is no longer the standby."
+            : computer.name + " is now the standby. In the router, reserve its address so it doesn't change, then print the wall sign again.", "ok");
+          standby.blur(); // so the table may refresh again
+          await loadComputers();
+        } catch (err) {
+          standby.disabled = false;
+          setPageMessage(err.message, "error");
+        }
+      };
+      actions.appendChild(standby);
+    }
     const remove = document.createElement("button");
     remove.className = "danger";
     remove.textContent = "Remove";

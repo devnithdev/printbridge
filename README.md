@@ -41,6 +41,7 @@ One main computer runs the printing page, computers with printers share them, an
 * **Out of order**: Mark a broken printer on Printers & setup. It stays on the print page, greyed out, and nothing is sent to it until it is marked working again.
 * **Clear names**: Rename a printer on Printers & setup ("Front desk laser"). Everyone sees the new name; the printer keeps its own name behind the scenes. Names, colour, both sides, hidden and out-of-order choices are kept through updates and restarts.
 * **Contact IT**: Add your office's IT person once on the main computer (Setup asks, or later on Printers & setup). Their call, WhatsApp and email buttons appear under **Need help?**, on error messages and on each computer's Check page, which can also save a **problem report** (printed file names left out) to send them.
+* **Standby computer**: Choose one Windows printer computer on the main computer. It keeps a copy of the settings, locked for it alone, including printing from anywhere. If the main computer breaks, choose **Make this the main computer** in its Start menu: the other computers follow, and the wall sign already shows its address.
 * **Printing from anywhere (optional)**: Give chosen people a personal code and a small drop page. Their files are locked in their browser and opened only on the office computer, which prints them. Files wait online for up to 14 days until collected.
 * **Optional back-up printer**: Tick it and, if your printer is off or fails, the job moves to a printer of the same kind. Inkjet and laser stand in for each other only with a second tick; dot matrix and receipt printers only use their own kind. Off by default.
 * **Your language**: A language picker on the printing page, with Sinhala and Tamil first and every other Google Translate language after them.
@@ -106,6 +107,7 @@ node t23-rename-remote.js
 node t24-settings-survive.js
 node t25-fixes.js
 node t26-it-contact.js
+node t27-standby.js
 ```
 
 `tests/README.md` lists every test, including t2, t4, t5, t6, t8 and t9, which look for other computers on the network or take longer, and run before bigger changes. CI leaves them out, and t4, t5 and t6 need a real network card. There is no t7.

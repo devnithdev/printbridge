@@ -91,9 +91,9 @@ function isLocalPage() {
 function knownAddresses() {
   try {
     const known = JSON.parse(localStorage.getItem(KNOWN_KEY) || "{}");
-    return { id: known.id || "", urls: Array.isArray(known.urls) ? known.urls : [] };
+    return { id: known.id || "", urls: Array.isArray(known.urls) ? known.urls : [], standby: String(known.standby || "") };
   } catch (err) {
-    return { id: "", urls: [] };
+    return { id: "", urls: [], standby: "" };
   }
 }
 
@@ -102,9 +102,10 @@ function rememberAddresses(info) {
   const add = (u) => { if (u && !urls.includes(u)) urls.push(u); };
   add(info.hostnameUrl);
   if (!isLocalPage()) add(window.location.origin); // "localhost" means nothing to another device
+  if (info.standby) add(info.standby.url); // where it is after a takeover
   for (const a of info.addresses || []) add(a);
   try {
-    localStorage.setItem(KNOWN_KEY, JSON.stringify({ id: info.id || "", urls: urls.slice(0, 8) }));
+    localStorage.setItem(KNOWN_KEY, JSON.stringify({ id: info.id || "", urls: urls.slice(0, 8), standby: (info.standby && info.standby.name) || "" }));
   } catch (err) {
     /* private mode: the button still works, it just remembers nothing */
   }
@@ -2008,6 +2009,7 @@ function rememberAddressesFromWhere(where) {
 function listenForLiveUpdates() {
   const source = new EventSource("/api/stream");
   let wasBroken = false;
+  let brokenSince = 0;
 
   source.onopen = () => {
     liveUpdatesBroken = false;
@@ -2030,12 +2032,19 @@ function listenForLiveUpdates() {
       // A browser gives up for good on an error such as 404 - which is what
       // happens when another device has taken over the main computer's old address.
       liveUpdatesBroken = true;
-      setPageMessage("Lost the connection to the printing website. Press \"Refresh address\" (top of the page) to look for the main computer again.", "error");
+      const standby = knownAddresses().standby;
+      setPageMessage("Lost the connection to the printing website. Press \"Refresh address\" (top of the page) to look for the main computer again." +
+        (standby ? " If it is broken, the standby computer (" + standby + ") can take over." : ""), "error");
       offerIt();
       return;
     }
+    if (!wasBroken) brokenSince = Date.now();
     wasBroken = true;
-    setPageMessage("Reconnecting...", "warn");
+    // After a minute it isn't just a blip: say who can take over.
+    const standby = knownAddresses().standby;
+    setPageMessage("Reconnecting..." + (standby && Date.now() - brokenSince > 60000
+      ? " If the main computer is broken, the standby computer (" + standby + ") can take over. Then press \"Refresh address\"."
+      : ""), "warn");
     offerIt();
   };
 

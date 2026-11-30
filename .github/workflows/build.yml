@@ -64,6 +64,7 @@ jobs:
           node t24-settings-survive.js
           node t25-fixes.js
           node t26-it-contact.js
+          node t27-standby.js
 
   windows:
     name: Windows installer

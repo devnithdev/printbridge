@@ -872,6 +872,12 @@ header.one-line .theme-btn::after { content: ""; position: absolute; inset: -3px
 /* tap targets of at least 40px; a note beside the language picker */
 button.ghost, select.type-select, .lang-pick select { min-height: 40px; }
 
+/* The standby computer, in the Computers table */
+.standby-note { margin-top: 4px; }
+.standby-note.bad { color: var(--bad); }
+#computerTable td button { white-space: nowrap; margin: 2px 8px 2px 0; }
+.standby-note { min-width: 110px; }
+
 /* Contact IT (in the Help window and next to "something is wrong" messages) */
 .it-contact { margin: 0 14px 14px; padding: 16px; border: 2px solid var(--accent); border-radius: 14px; background: var(--accent-soft); overflow-wrap: anywhere; }
 .it-contact[hidden] { display: none; }

@@ -289,15 +289,21 @@ async function findServers(options) {
   }
   // The same website can answer on two of this computer's networks (Wi-Fi
   // and cable); keep one answer per website, the first address it gave.
-  const seen = new Set();
-  found = found.filter((f) => {
-    const key = f.id || f.httpBase;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  found = onePerWebsite(found);
   found.sort((a, b) => ipToNumber(a.host) - ipToNumber(b.host));
   return found;
 }
 
-module.exports = { findServers, identify, neighbourAddresses, askNetwork, startResponder, broadcastAddresses, DISCOVERY_PORT, QUESTION };
+// Two answers with one id and different claims are an old main computer and
+// the standby that took over from it: the later claim is the one in charge.
+function onePerWebsite(found) {
+  const byId = new Map();
+  for (const f of found) {
+    const key = f.id || f.httpBase;
+    const first = byId.get(key);
+    if (!first || (f.claimAt || 0) > (first.claimAt || 0)) byId.set(key, f);
+  }
+  return [...byId.values()];
+}
+
+module.exports = { onePerWebsite, findServers, identify, neighbourAddresses, askNetwork, startResponder, broadcastAddresses, DISCOVERY_PORT, QUESTION };

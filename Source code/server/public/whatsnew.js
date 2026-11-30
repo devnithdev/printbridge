@@ -10,6 +10,7 @@ var WHATS_NEW = {
       items: [
         "Contact IT: when something goes wrong, call, WhatsApp or email your IT person from Need help? (add them once in Printers & setup on the main computer).",
         "The Check page can save a problem report to send them. Printed file names are left out.",
+        "Standby computer: choose a Windows printer computer in Printers & setup. If the main computer breaks, open the Start menu there and choose Make this the main computer.",
       ],
       ok: "Got it",
     },
@@ -18,6 +19,7 @@ var WHATS_NEW = {
       items: [
         "IT අමතන්න: යමක් වැරදුණු විට “Need help?” වෙතින් ඔබේ IT නිලධාරියාට ඇමතුමක්, WhatsApp හෝ ඊමේල් යවන්න (ප්‍රධාන පරිගණකයේ Printers & setup හි එක් වරක් එක් කරන්න).",
         "Check පිටුවෙන් ඔවුන්ට යැවීමට ගැටලු වාර්තාවක් සුරැකිය හැක. මුද්‍රණය කළ ගොනු නම් එහි ඇතුළත් නොවේ.",
+        "ආදේශක පරිගණකය: Printers & setup හි Windows මුද්‍රණ පරිගණකයක් තෝරන්න. ප්‍රධාන පරිගණකය බිඳුණොත්, එම පරිගණකයේ Start menu විවෘත කර “Make this the main computer” තෝරන්න.",
       ],
       ok: "හරි",
     },
@@ -26,6 +28,7 @@ var WHATS_NEW = {
       items: [
         "IT-ஐத் தொடர்புகொள்ளுங்கள்: ஏதேனும் தவறானால் “Need help?” இலிருந்து உங்கள் IT பொறுப்பாளரை அழைக்கலாம், WhatsApp அல்லது மின்னஞ்சல் அனுப்பலாம் (முதன்மைக் கணினியில் Printers & setup-இல் ஒருமுறை சேர்க்கவும்).",
         "அவருக்கு அனுப்ப Check பக்கத்தில் சிக்கல் அறிக்கையைச் சேமிக்கலாம். அச்சிட்ட கோப்புப் பெயர்கள் அதில் இடம்பெறாது.",
+        "மாற்றுக் கணினி: Printers & setup-இல் ஒரு Windows அச்சுக் கணினியைத் தேர்ந்தெடுக்கவும். முதன்மைக் கணினி பழுதானால், அங்கே Start menu-ஐத் திறந்து “Make this the main computer” என்பதைத் தேர்ந்தெடுக்கவும்.",
       ],
       ok: "சரி",
     },

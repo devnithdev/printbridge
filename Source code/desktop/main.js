@@ -425,6 +425,12 @@ async function main() {
       return;
     }
 
+    case "take-over": {
+      // "Make this the main computer" in the Start menu, on the standby computer.
+      process.exitCode = (await require("./lib/takeover").run()) ? 0 : 1;
+      return;
+    }
+
     case "check-contact": {
       // Setup's "who to contact" page: check-contact <answers file> <report.ini>.
       let error = "";

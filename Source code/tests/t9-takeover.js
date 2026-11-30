@@ -11,6 +11,7 @@ const procs = [];
 function website(port, opts) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pbt-"));
   if (opts.claimAt) fs.writeFileSync(path.join(dir, "claim.json"), JSON.stringify({ at: opts.claimAt }));
+  if (opts.seed) opts.seed(dir);
   const p = fork(path.join(ROOT, "server", "server.js"), [], {
     silent: true,
     env: Object.assign({}, process.env, { NODE_PATH, PORT: String(port), PRINT_DATA_DIR: dir, PRINT_UPLOAD_DIR: path.join(dir, "up"),
@@ -24,6 +25,19 @@ const waitFor = async (fn, ms) => { const end = Date.now() + ms; while (Date.now
 const getJson = (port) => new Promise((resolve) => require("http").get({ host: "127.0.0.1", port, path: "/api/office-printing" }, (r) => {
   let d = ""; r.on("data", (c) => d += c); r.on("end", () => { try { resolve(JSON.parse(d)); } catch (e) { resolve(null); } });
 }).on("error", () => resolve(null)));
+
+// The standby took over (same website id, later claim): the old main computer
+// steps down for it, and it stays.
+async function sameWebsite() {
+  const db = (dir) => fs.writeFileSync(path.join(dir, "db.json"), JSON.stringify({ serverId: "srv_aaaaaaaaaaaaaaaaaa", agents: [], printers: [], jobs: [], helpAlerts: [] }));
+  procs.forEach((p) => p.kill());
+  await sleep(500);
+  const before = website(3714, { claimAt: Date.now() - 60000, seed: db });
+  const standby = website(3715, { claimAt: Date.now(), seed: db });
+  ok(await waitFor(() => before.stepDown, 20000) && before.stepDown.byId === "srv_aaaaaaaaaaaaaaaaaa" && before.stepDown.ownId === before.stepDown.byId, "an old main computer steps down for its standby (same id, later claim)");
+  await sleep(4000);
+  ok(!standby.stepDown, "...and the standby stays, whatever it hears from itself");
+}
 
 (async () => {
   const oldMain = website(3711, {});
@@ -58,6 +72,8 @@ const getJson = (port) => new Promise((resolve) => require("http").get({ host: "
   ok(!newMain.stepDown, "the new main computer stays (its claim is the newest)");
   const found = (await find.askNetwork({ waitMs: 1500, discoveryPort: parseInt(DISCOVERY, 10) })).filter((f) => [3711, 3712, 3713].includes(f.port));
   ok(found.length === 1 && found[0].port === 3712, "only the new main computer still answers the network question");
+
+  await sameWebsite();
 
   procs.forEach((p) => p.kill());
   console.log(n + " checks passed");

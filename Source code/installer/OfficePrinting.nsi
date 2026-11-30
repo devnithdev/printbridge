@@ -1479,6 +1479,18 @@ Section "${BRAND}" SecMain
   FileWrite $9 'CreateObject("WScript.Shell").Run """$INSTDIR\${EXE}"" update-now", 0, False$\r$\n'
   FileClose $9
   CreateShortcut "$SMPROGRAMS\${BRAND}\Update ${BRAND} now.lnk" "$SYSDIR\wscript.exe" '//B "$INSTDIR\update-now.vbs"' "$INSTDIR\office-printing.ico" 0 SW_SHOWNORMAL "" "Look for a new version now (it installs by itself)"
+  ; For the standby computer (see desktop/lib/takeover.js): asks for an
+  ; administrator, then asks again before changing anything. On any computer that
+  ; isn't the standby it only says so. Not on computers that only print.
+  ${If} $Role != "client"
+    FileOpen $9 "$INSTDIR\take-over.vbs" w
+    FileWrite $9 'CreateObject("Shell.Application").ShellExecute "$INSTDIR\${EXE}", "take-over", "", "runas", 1$\r$\n'
+    FileClose $9
+    CreateShortcut "$SMPROGRAMS\${BRAND}\Make this the main computer.lnk" "$SYSDIR\wscript.exe" '//B "$INSTDIR\take-over.vbs"' "$INSTDIR\office-printing.ico" 0 SW_SHOWNORMAL "" "Standby computer: take over from the main computer"
+  ${Else}
+    Delete "$SMPROGRAMS\${BRAND}\Make this the main computer.lnk"
+    Delete "$INSTDIR\take-over.vbs"
+  ${EndIf}
   CreateShortcut "$SMPROGRAMS\${BRAND}\Read me.lnk" "$INSTDIR\README.txt"
   CreateShortcut "$DESKTOP\${BRAND}.lnk" "$INSTDIR\${EXE}" "open" "$INSTDIR\office-printing.ico" 0 SW_SHOWNORMAL "" "Open the printing page"
 
@@ -1916,6 +1928,7 @@ Section "Uninstall"
   Delete "$INSTDIR\office-printing.ico"
   Delete "$INSTDIR\README.txt"
   Delete "$INSTDIR\update-now.vbs"
+  Delete "$INSTDIR\take-over.vbs"
   Delete "$INSTDIR\Uninstall Office Printing.exe"
   ; Automatic updates' folder (a downloaded installer, notes).
   RMDir /r "$INSTDIR\updates"

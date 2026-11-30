@@ -30,6 +30,7 @@ websites (`fake-web.js`) on spare ports, so nothing else needs to be running.
     node t24-settings-survive.js  an update never resets printer settings: a list that cannot be opened is left alone, and choices are kept by computer and printer name
     node t25-fixes.js           files named .pdf must be PDFs, a cap on waiting files, oversize printouts, help alerts expire, people lists follow a rename
     node t26-it-contact.js      the IT contact (checked, main computer only, kept, copied to each computer) and a problem report with no file or account names
+    node t27-standby.js         the standby computer: chosen on the main computer only, a copy only it can read, taking over with the same id and connections, refusals and failures change nothing
 
 These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
 the installer) are covered by manual checks on Windows and Mac.
