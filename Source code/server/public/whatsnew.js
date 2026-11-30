@@ -4,6 +4,32 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.27": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Better on phones: the WhatsApp and Email buttons in Contact IT no longer squeeze together.",
+        "The large page preview fits the screen, and the light/dark button stays at the top of the page.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "දුරකථනවල වඩා හොඳින්: “Contact IT” හි WhatsApp සහ Email බොත්තම් තවදුරටත් එකට හැකිළෙන්නේ නැත.",
+        "විශාල පිටු පෙරදසුන තිරයට ගැළපේ, සහ ආලෝක/අඳුරු බොත්තම පිටුවේ ඉහළින්ම පවතී.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "தொலைபேசிகளில் இன்னும் சிறப்பாக: “Contact IT”-இல் உள்ள WhatsApp, Email பொத்தான்கள் இனி நெருக்கமாக ஒட்டிக்கொள்ளாது.",
+        "பெரிய பக்க முன்னோட்டம் திரைக்குப் பொருந்தும், ஒளி/இருள் பொத்தான் பக்கத்தின் மேலேயே இருக்கும்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.26": {
     en: {
       title: "What's new in PrintBridge",
