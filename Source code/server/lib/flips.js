@@ -18,11 +18,12 @@ const flips = new Map(); // id -> { jobId, uploadId, storedPath, deviceId, ip, p
 
 // job: the front sides. storedPath: this wait's own copy of the file, so closing
 // the sender's screen can't take it away. backPages: "7,3" (already checked).
-function add({ job, uploadId, storedPath, backPages, ip }) {
+function add({ job, uploadId, storedPath, backPages, ip, discardHeld = true }) {
   const flip = {
     id: newId("flip"),
     jobId: job.id,
     uploadId,
+    discardHeld, // false: the same file still goes to another printer
     storedPath,
     fileName: job.fileName,
     label: job.label,
@@ -122,7 +123,7 @@ function answer(flip, yes) {
     allowFailover: false,
   });
   flip.answer = "continued";
-  held.discard(flip.uploadId);
+  if (flip.discardHeld) held.discard(flip.uploadId);
   jobs.dispatch(job);
 }
 

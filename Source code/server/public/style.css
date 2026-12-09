@@ -424,6 +424,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 }
 .file-chip button:hover { color: var(--bad); background: transparent; }
 
+/* Choose printers for each file */
+.per-file { margin: 10px 0 12px; }
+.per-file[hidden] { display: none; }
+.printer-option.partial { border-style: dashed; border-color: var(--accent); }
+.file-printers { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 4px 6px; }
+.pchip { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 500; }
+.pchip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.pchip:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
+.pchip.on:hover:not(:disabled) { background: var(--accent-dark); color: #fff; }
+
 /* --- tables -------------------------------------------------------------- */
 
 table { width: 100%; border-collapse: collapse; font-size: 14px; }

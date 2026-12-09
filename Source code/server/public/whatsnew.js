@@ -4,6 +4,32 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.28": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Any file on any printer: tick Choose printers for each file, then tick the printers under each file. One file can go to several printers.",
+        "Printing on one printer works as before.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "ඕනෑම ගොනුවක් ඕනෑම මුද්‍රණ යන්ත්‍රයක: “Choose printers for each file” ඔබා, එක් එක් ගොනුව යට මුද්‍රණ යන්ත්‍ර තෝරන්න. එක් ගොනුවක් මුද්‍රණ යන්ත්‍ර කිහිපයකට යැවිය හැක.",
+        "එක් මුද්‍රණ යන්ත්‍රයක මුද්‍රණය කිරීම පෙර පරිදිම වේ.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "எந்தக் கோப்பும் எந்த அச்சுப்பொறியிலும்: “Choose printers for each file” என்பதைத் தேர்ந்தெடுத்து, ஒவ்வொரு கோப்பின் கீழும் அச்சுப்பொறிகளைத் தேர்ந்தெடுங்கள். ஒரு கோப்பைப் பல அச்சுப்பொறிகளுக்கு அனுப்பலாம்.",
+        "ஒரே அச்சுப்பொறியில் அச்சிடுவது முன்பு போலவே இருக்கும்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.27": {
     en: {
       title: "What's new in PrintBridge",

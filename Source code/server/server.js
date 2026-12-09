@@ -33,7 +33,7 @@ const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.27";
+const VERSION = "4.2.28";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -466,7 +466,7 @@ app.post("/api/print", upload.single("file"), handleAsync(async (req, res) => {
     job.triedPrinterIds.push(printer.id);
   }
 
-  const flip = backPages ? flips.add({ job, uploadId: fromHeld.id, storedPath: backsPath, backPages, ip: req.ip }) : null;
+  const flip = backPages ? flips.add({ job, uploadId: fromHeld.id, storedPath: backsPath, backPages, ip: req.ip, discardHeld: String(req.body.keepHeld) !== "true" }) : null;
 
   jobs.dispatch(job);
 

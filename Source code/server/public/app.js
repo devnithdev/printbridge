@@ -4,6 +4,7 @@ let printers = [];
 let pendingFiles = [];      // files on the "Print this?" screen
 let afterWelcome = null;    // what to do once a first-time visitor gives a name
 let chosenPrinterId = null;
+let perFile = false; // "Choose printers for each file" is on
 let maxUploadMb = 50;
 
 const NAME_KEY = "printer-assist-name";
@@ -401,6 +402,7 @@ function newEntry(fields) {
     pageCount: 0,
     pageSizes: [],         // [width, height] in points, as the page is shown
     chosen: new Set(),     // empty = every page
+    printerIds: new Set(), // the printers this file goes to, when each file has its own
     pictures: new Map(),   // "page@width" -> address of the rendered picture
     previewError: "",
   }, fields);
@@ -412,6 +414,8 @@ async function showPrintModal(message) {
   $("printMessage").textContent = message || "";
   $("failover").checked = false;
   $("otherKind").checked = false;
+  perFile = false;
+  $("perFile").checked = false;
   if (!printers.length) {
     try { await loadPrinters(true); } catch (err) { /* shown below as "no printers" */ }
   }
@@ -669,7 +673,30 @@ function renderFileList() {
     }
 
     box.appendChild(row);
+    if (perFile) box.appendChild(printerChips(entry));
   });
+}
+
+// "Choose printers for each file": a tickable chip per printer under each file.
+function printerChips(entry) {
+  const wrap = document.createElement("div");
+  wrap.className = "file-printers";
+  wrap.setAttribute("role", "group");
+  wrap.setAttribute("aria-label", "Printers for " + entry.name);
+  for (const printer of printers.filter((p) => !p.broken)) {
+    const on = entry.printerIds.has(printer.id);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "pchip" + (on ? " on" : "");
+    chip.setAttribute("aria-pressed", on ? "true" : "false");
+    chip.textContent = printer.label || printer.name;
+    chip.onclick = () => {
+      if (on) entry.printerIds.delete(printer.id); else entry.printerIds.add(printer.id);
+      renderPrinterChoices();
+    };
+    wrap.appendChild(chip);
+  }
+  return wrap;
 }
 
 function activeEntry() {
@@ -968,9 +995,12 @@ function updatePrintButton() {
   const button = $("printButton");
   const ready = pendingFiles.filter((e) => e.status === "ready");
   const waiting = pendingFiles.some((e) => e.status === "uploading" || e.status === "preparing");
-  button.disabled = !selectedPrinter() || waiting || !ready.length;
+  const noPrinter = perFile ? ready.some((e) => !printersFor(e).length) : !selectedPrinter();
+  const prints = printPlan(ready, printersFor).length;
+  button.disabled = noPrinter || waiting || !ready.length;
   const noneWorking = printers.length > 0 && printers.every((p) => p.broken);
-  button.textContent = noneWorking ? "No printer is working right now" : !selectedPrinter() && printers.length > 1 ? "Choose a printer first" : waiting ? "Getting it ready..." : ready.length > 1 ? "Print " + ready.length + " files" : "Print";
+  button.textContent = noneWorking ? "No printer is working right now" : noPrinter && printers.length > 1 ? (perFile ? "Choose a printer for each file" : "Choose a printer first") : waiting ? "Getting it ready..." :
+    ready.length > 1 ? "Print " + ready.length + " files" + (prints !== ready.length ? " (" + prints + " prints)" : "") : prints > 1 ? "Print on " + prints + " printers" : "Print";
   // Not when every file is already in the bucket (printing the bucket).
   $("bucketButton").hidden = !pendingFiles.some((e) => !e.inBucket);
   $("bucketButton").disabled = waiting || !ready.some((e) => !e.inBucket);
@@ -1064,6 +1094,7 @@ function renderPrinterPick() {
       "Run <strong>PrintBridge Setup</strong> on the computer the printer is plugged into " +
       "and choose &ldquo;This computer shares a printer&rdquo;. Its printers then appear here by themselves.</div>";
     chosenPrinterId = null;
+    $("perFileLine").hidden = true;
     renderFailoverLine();
     updatePrintButton();
     return;
@@ -1075,10 +1106,12 @@ function renderPrinterPick() {
   if (!chosenPrinterId || !usable.some((p) => p.id === chosenPrinterId)) {
     chosenPrinterId = usable.length === 1 ? usable[0].id : null;
   }
+  if (usable.length < 2) { perFile = false; $("perFile").checked = false; } // nothing to choose between
+  $("perFileLine").hidden = usable.length < 2;
 
   const label = document.createElement("label");
   label.textContent = !usable.length ? "No printer is working right now"
-    : list.length === 1 ? "Printing on" : chosenPrinterId ? "Which printer?" : "Which printer? Tap one";
+    : list.length === 1 ? "Printing on" : perFile ? "Printers for all files (or tick them on each file)" : chosenPrinterId ? "Which printer?" : "Which printer? Tap one";
   box.appendChild(label);
 
   const pick = document.createElement("div");
@@ -1090,10 +1123,12 @@ function renderPrinterPick() {
     const color = printer.capabilities && printer.capabilities.color;
     const option = document.createElement("button");
     option.type = "button";
+    const has = perFile ? pendingFiles.filter((e) => e.printerIds.has(printer.id)).length : printer.id === chosenPrinterId ? 1 : 0;
+    const all = pendingFiles.length ? pendingFiles.length : 1;
     option.className = "printer-option kind-" + (KINDS[printer.kind] ? printer.kind : "unknown") +
-      (printer.id === chosenPrinterId ? " selected" : "") + (printer.online ? "" : " is-off") + (printer.broken ? " is-broken" : "") +
+      (has >= all ? " selected" : has ? " partial" : "") + (printer.online ? "" : " is-off") + (printer.broken ? " is-broken" : "") +
       (color === true ? " is-colour" : color === false ? " is-mono" : "");
-    option.setAttribute("aria-pressed", printer.id === chosenPrinterId ? "true" : "false");
+    option.setAttribute("aria-pressed", has >= all ? "true" : has ? "mixed" : "false");
     option.innerHTML =
       '<span class="ptype" aria-hidden="true">' + kind.icon + "</span>" +
       '<span class="grow"><span class="pname">' + escapeHtml(printer.label || printer.name) + "</span>" +
@@ -1114,6 +1149,13 @@ function renderPrinterPick() {
     }
     option.onclick = () => {
       if (printer.broken) return;
+      if (perFile) {
+        // Tick it on every file, or (when every file has it) off again.
+        const everywhere = pendingFiles.every((e) => e.printerIds.has(printer.id));
+        for (const e of pendingFiles) { if (everywhere) e.printerIds.delete(printer.id); else e.printerIds.add(printer.id); }
+        renderPrinterChoices();
+        return;
+      }
       chosenPrinterId = printer.id;
       renderPrinterPick();
       renderOptions();
@@ -1132,6 +1174,7 @@ function renderPrinterPick() {
 // tick box); dot matrix and receipt printers only for their own kind.
 const OFFICE_SWAP = { inkjet: "laser", laser: "inkjet" };
 function renderFailoverLine() {
+  if (perFile) { $("failoverLine").hidden = true; return; } // a fall-back could print twice on a chosen printer
   const printer = selectedPrinter();
   const kind = printer && KINDS[printer.kind] && printer.kind !== "unknown" ? printer.kind : null;
   const swap = kind && OFFICE_SWAP[kind];
@@ -1190,16 +1233,89 @@ function selectedPrinter() {
   return printers.find((p) => p.id === chosenPrinterId && !p.broken) || null;
 }
 
-// Show only the settings this printer actually supports.
+// --- printers for each file --------------------------------------------------
+//
+// By default every file goes to the one printer chosen above. "Choose printers
+// for each file" gives each file its own set of printers, in any combination.
+
+// The usable printers this file goes to.
+function printersFor(entry) {
+  if (!perFile) { const printer = selectedPrinter(); return printer ? [printer] : []; }
+  return [...entry.printerIds].map((id) => printers.find((p) => p.id === id)).filter((p) => p && !p.broken);
+}
+
+// Every print to make, file by file: { entry, printer, last }. "last" is a file's
+// final printer, the one that takes the held file (the others only copy it).
+function printPlan(entries, printerFor) {
+  const jobs = [];
+  for (const entry of entries) {
+    const list = printerFor(entry);
+    list.forEach((printer, i) => jobs.push({ entry, printer, last: i === list.length - 1 }));
+  }
+  return jobs;
+}
+
+// The printers these files go to, each once.
+function distinctPrinters(entries) {
+  const seen = new Map();
+  for (const entry of entries) for (const printer of printersFor(entry)) seen.set(printer.id, printer);
+  return [...seen.values()];
+}
+
+// "3 files on 2 printers (5 prints)." for the 7-second screen.
+function describePlan(jobs) {
+  const files = new Set(jobs.map((j) => j.entry));
+  const where = new Map(jobs.map((j) => [j.printer.id, j.printer]));
+  const what = files.size > 1 ? files.size + " files" : jobs[0].entry.name;
+  const printer = jobs[0].printer;
+  return where.size === 1 ? what + " on " + (printer.label || printer.name) + "." : what + " on " + where.size + " printers (" + jobs.length + " prints).";
+}
+
+// What every one of these printers can do together: an option is offered only
+// when all of them have it (colour: when any has it, the rest print black and white).
+function commonAbilities(list) {
+  const caps = list.map((p) => p.capabilities || {});
+  const lists = caps.map((c) => (Array.isArray(c.paperSizes) ? c.paperSizes : [])).filter((l) => l.length);
+  const papers = lists.length ? lists[0].filter((size) => lists.every((l) => l.includes(size))) : [];
+  const sides = caps.every((c) => c.duplex === true) ? "two" : caps.every((c) => c.duplexByHand === true) ? "hand" : "";
+  const notes = [];
+  if (list.length > 1) {
+    if (!sides && caps.some((c) => c.duplex === true || c.duplexByHand === true)) notes.push("Both sides isn't offered, because not every chosen printer can do it.");
+    if (caps.some((c) => c.color === true) && !caps.every((c) => c.color === true)) notes.push("Colour prints in black and white on the printers that can't do colour.");
+    if (lists.length > 1 && lists.some((l) => l.length !== papers.length)) notes.push("Only paper sizes that every chosen printer has are offered.");
+  }
+  return {
+    papers,
+    color: caps.some((c) => c.color === true),
+    sides,
+    maxCopies: Math.min(99, ...caps.map((c) => Number(c.maxCopies) || 99)),
+    noRanges: caps.some((c) => c.pageRanges === false),
+    notes,
+  };
+}
+
+// The tiles, the file rows, the options and the preview, after a printer was (un)ticked.
+function renderPrinterChoices() {
+  renderPrinterPick();
+  renderFileList();
+  const chosen = ["optCopies", "optPaper", "optColor", "optSides"].map((id) => [id, $(id) ? $(id).value : null]);
+  renderOptions();
+  for (const [id, value] of chosen) if (value !== null && $(id) && [...($(id).options || [{ value }])].some((o) => o.value === value)) $(id).value = value;
+  renderPreview();
+  updatePrintButton();
+}
+
+// Show only the settings the chosen printers can all do.
 function renderOptions() {
   const box = $("options");
-  const printer = selectedPrinter();
+  let chosen = distinctPrinters(pendingFiles);
+  if (!chosen.length && !perFile && selectedPrinter()) chosen = [selectedPrinter()];
   box.innerHTML = "";
-  if (!printer) return;
+  if (!chosen.length) return;
 
-  const caps = printer.capabilities || {};
-  const papers = Array.isArray(caps.paperSizes) ? caps.paperSizes : [];
-  const maxCopies = Number(caps.maxCopies) || 99;
+  const ability = commonAbilities(chosen);
+  const papers = ability.papers;
+  const maxCopies = ability.maxCopies;
 
   const copies = document.createElement("input");
   copies.type = "number";
@@ -1217,33 +1333,40 @@ function renderOptions() {
   box.appendChild(field("Copies", copies));
 
   if (papers.length > 0) {
-    const preferred = caps.defaultPaper || (papers.includes("A4") ? "A4" : papers[0]);
+    const first = (chosen[0].capabilities || {}).defaultPaper;
+    const preferred = papers.includes(first) ? first : papers.includes("A4") ? "A4" : papers[0];
     const paper = selectEl("optPaper", papers.map((p) => [p, p]), preferred);
     paper.addEventListener("change", () => { renderPreview(); if (viewPage) renderPageView(); });
     box.appendChild(field("Paper size", paper));
   }
 
-  if (caps.color === true) {
+  if (ability.color) {
     box.appendChild(field("Colour", selectEl("optColor", [
       ["monochrome", "Black & white"],
       ["color", "Colour"],
     ], "monochrome")));
   }
 
-  if (caps.duplex === true) {
+  if (ability.sides === "two") {
     box.appendChild(field("Sides", selectEl("optSides", [
       ["one-sided", "One side"],
       ["two-sided-long-edge", "Both sides (flip on long edge)"],
       ["two-sided-short-edge", "Both sides (flip on short edge)"],
     ], "one-sided")));
-  } else if (caps.duplexByHand === true) {
+  } else if (ability.sides === "hand") {
     box.appendChild(field("Sides", selectEl("optSides", [
       ["one-sided", "One side"],
       [HAND_FLIP, "Both sides (you turn the paper over)"],
     ], "one-sided")));
   }
 
-  $("layoutOpts").querySelector("#optRanges").closest(".field").hidden = caps.pageRanges === false;
+  $("layoutOpts").querySelector("#optRanges").closest(".field").hidden = ability.noRanges;
+  if (ability.notes.length) {
+    const note = document.createElement("div");
+    note.className = "field-note";
+    note.textContent = ability.notes.join(" ");
+    box.appendChild(note);
+  }
 }
 
 function field(labelText, control) {
@@ -1416,6 +1539,20 @@ function setupPrintModal() {
   $("printButton").addEventListener("click", submitPrint);
   $("bucketButton").addEventListener("click", addToBucket);
   $("bucketPrint").addEventListener("click", () => openHeldFiles(bucket, true));
+  $("perFile").addEventListener("change", () => {
+    const was = perFile;
+    perFile = $("perFile").checked;
+    if (perFile) {
+      // Start from what is chosen now, so nothing changes until a printer is ticked.
+      for (const e of pendingFiles) e.printerIds = new Set(selectedPrinter() ? [selectedPrinter().id] : []);
+      $("failover").checked = false;
+      $("otherKind").checked = false;
+    } else if (was) {
+      const mine = activeEntry() && [...activeEntry().printerIds].find((id) => printers.some((p) => p.id === id && !p.broken));
+      if (mine) chosenPrinterId = mine;
+    }
+    renderPrinterChoices();
+  });
   $("countdownNow").addEventListener("click", () => sendPrints(stopCountdown()));
   $("countdownEdit").addEventListener("click", editCountdown);
   $("countdownCancel").addEventListener("click", cancelCountdown);
@@ -1435,7 +1572,6 @@ async function submitPrint() {
   box.className = "modal-message";
   box.textContent = "";
 
-  const printer = selectedPrinter();
   const ready = pendingFiles.filter((e) => e.status === "ready");
   const unclear = ready.find((e) => e.rangesBad);
   if (unclear) {
@@ -1444,9 +1580,10 @@ async function submitPrint() {
       ": use page numbers from 1 to " + (unclear.pageCount || "the last page") + ", like 1-3 or 2,5.";
     return;
   }
-  if (!printer || !ready.length) {
+  const noPrinter = perFile ? ready.find((e) => !printersFor(e).length) : null;
+  if ((!perFile && !selectedPrinter()) || noPrinter || !ready.length) {
     box.className = "modal-message error";
-    box.textContent = printer ? "There's nothing ready to print yet." : "Pick a printer first.";
+    box.textContent = noPrinter ? "Choose a printer for " + noPrinter.name + "." : selectedPrinter() || perFile ? "There's nothing ready to print yet." : "Pick a printer first.";
     return;
   }
 
@@ -1458,8 +1595,9 @@ async function submitPrint() {
     orientation: layout.orientation,
     scaling: layout.scaling,
   };
-  const tryOtherPrinter = $("otherKind").checked ? "other" : $("failover").checked ? "same" : "false";
-  startCountdown({ printer, ready, common, tryOtherPrinter });
+  // (Never with printers for each file: the fall-back could be a printer that file is already going to.)
+  const tryOtherPrinter = perFile ? "false" : $("otherKind").checked ? "other" : $("failover").checked ? "same" : "false";
+  startCountdown({ jobs: printPlan(ready, printersFor), ready, common, tryOtherPrinter });
 }
 
 // --- "Printing in 7 seconds": time to cancel or change it -------------------
@@ -1469,7 +1607,7 @@ async function submitPrint() {
 // order is the moment it is sent.
 
 const COUNTDOWN_SECONDS = 7;
-let countdown = null; // { printer, ready, common, tryOtherPrinter, left, timer }
+let countdown = null; // { jobs, ready, common, tryOtherPrinter, left, timer }
 
 function startCountdown(plan) {
   closePageView();
@@ -1477,8 +1615,7 @@ function startCountdown(plan) {
   countdown = plan;
   plan.left = COUNTDOWN_SECONDS;
   showCountdownSeconds(plan.left);
-  $("countdownWhat").textContent =
-    (plan.ready.length > 1 ? plan.ready.length + " files" : plan.ready[0].name) + " on " + (plan.printer.label || plan.printer.name) + ".";
+  $("countdownWhat").textContent = describePlan(plan.jobs);
   const bar = document.querySelector(".countdown-bar");
   bar.classList.remove("run");
   void bar.offsetWidth; // restart the animation
@@ -1503,6 +1640,7 @@ async function refreshPrintersNow() {
   // The options are drawn again for the printer; what was chosen stays chosen.
   const chosen = ["optCopies", "optPaper", "optColor", "optSides"].map((id) => [id, $(id) ? $(id).value : null]);
   renderPrinterPick();
+  renderFileList();
   renderOptions();
   for (const [id, value] of chosen) if (value !== null && $(id) && [...($(id).options || [{ value }])].some((o) => o.value === value)) $(id).value = value;
   updatePrintButton();
@@ -1536,7 +1674,7 @@ function cancelCountdown() {
 
 async function sendPrints(plan) {
   if (!plan) return;
-  const { printer, ready, common, tryOtherPrinter } = plan;
+  const { jobs, common, tryOtherPrinter } = plan;
   const button = $("printButton");
   const box = $("printMessage");
   $("printModal").hidden = false;
@@ -1549,35 +1687,39 @@ async function sendPrints(plan) {
   let sent = 0;
 
   const byHand = common.sides === HAND_FLIP;
-  const send = (entry, pageRanges, backPages) => api("/api/print", {
+  const send = (job, pageRanges, backPages) => api("/api/print", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      uploadId: entry.uploadId,
-      printerId: printer.id,
+      uploadId: job.entry.uploadId,
+      printerId: job.printer.id,
       options: Object.assign({}, common, byHand ? { sides: "one-sided" } : {}, { pageRanges }),
       tryOtherPrinter: byHand ? "false" : tryOtherPrinter, // the backs must go to the same printer
       label,
       backPages,
+      keepHeld: job.last ? undefined : "true", // the next printer still needs the file
     }),
   });
 
-  for (const entry of ready) {
+  const several = jobs.some((j) => j.printer.id !== jobs[0].printer.id);
+  for (const job of jobs) {
+    const { entry } = job;
+    const name = entry.name + (several ? " on " + (job.printer.label || job.printer.name) : "");
     try {
       if (byHand && !entry.pageCount && !entry.chosen.size) {
         throw new Error("Both sides by hand needs the page preview, which couldn't be shown for this file. Choose One side, or tick the pages to print.");
       }
       const halves = byHand ? handFlipHalves(entry) : null;
       if (!halves || !halves.backs.length) {
-        await send(entry, halves ? halves.fronts.join(",") : rangesText(entry.chosen));
+        await send(job, halves ? halves.fronts.join(",") : rangesText(entry.chosen));
       } else {
         box.className = "modal-message";
-        box.textContent = "Printing the front sides of " + entry.name + "...";
-        const first = await send(entry, halves.fronts.join(","), halves.backs.join(","));
+        box.textContent = "Printing the front sides of " + name + "...";
+        const first = await send(job, halves.fronts.join(","), halves.backs.join(","));
         // The website sends the backs once somebody presses Continue, here or at
         // the printer. Waiting for that keeps the next file off this stack.
         const end = await waitForFlip(first.flipId, () => {
-          box.textContent = "Turn the paper over for " + entry.name + ", then press Continue.";
+          box.textContent = "Turn the paper over for " + name + ", then press Continue.";
         });
         if (end.state !== "continued") {
           throw new Error(end.state === "stopped" ? "Only the front sides were printed."
@@ -1590,7 +1732,7 @@ async function sendPrints(plan) {
       entry.printed = true;
       sent += 1;
     } catch (err) {
-      failed.push(entry.name + ": " + err.message);
+      failed.push(name + ": " + err.message);
     }
   }
   const skipped = pendingFiles.filter((e) => e.status === "error").map((e) => e.name + ": " + e.error);
@@ -1614,10 +1756,11 @@ async function sendPrints(plan) {
   if (problems.length) {
     setPageMessage("Sent " + sent + ", but some didn't go: " + problems.join(" / "), "warn");
   } else {
+    const only = jobs[0].printer;
     setPageMessage(
       sent > 1
-        ? "Sent " + sent + " files to " + (printer.label || printer.name) + "."
-        : "Sent to " + (printer.label || printer.name) + ". Go and collect it.",
+        ? "Sent " + sent + (several ? " prints to " + new Set(jobs.map((j) => j.printer.id)).size + " printers." : " files to " + (only.label || only.name) + ".")
+        : "Sent to " + (only.label || only.name) + ". Go and collect it.",
       "ok"
     );
     pageMessageTimer = setTimeout(() => setPageMessage(null), 6000);

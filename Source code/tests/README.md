@@ -32,6 +32,7 @@ websites (`fake-web.js`) on spare ports, so nothing else needs to be running.
     node t26-it-contact.js      the IT contact (checked, main computer only, kept, copied to each computer) and a problem report with no file or account names
     node t27-standby.js         the standby computer: chosen on the main computer only, a copy only it can read, taking over with the same id and connections, refusals and failures change nothing
     node t28-turn-over.js       both sides by hand: the "turn the paper over" box is answered by the sender or at the printer's own computer only, once; the backs print on the same printer
+    node t29-many-printers.js   any file on any printer: one print for each file and printer, what the chosen printers can all do, a file kept until its last printer has it
 
 These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
 the installer) are covered by manual checks on Windows and Mac.
