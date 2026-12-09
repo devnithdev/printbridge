@@ -51,7 +51,7 @@ SetCompressorDictSize 64
 !define TAGLINE "Print from any phone or computer to any printer in the office."
 !define COMPANY "Devnith AE"
 !define CREDIT "by @devnithdev"
-!define VERSION "4.2.28"
+!define VERSION "4.2.29"
 !define EXE "OfficePrinting.exe"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficePrinting"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"

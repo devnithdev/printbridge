@@ -403,20 +403,46 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 
 /* --- files chosen -------------------------------------------------------- */
 
-.file-list { display: grid; gap: 8px; margin-bottom: 4px; }
+.file-list { display: grid; gap: 8px; margin-bottom: 4px; min-width: 0; }
 
 .file-chip {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 14px;
 }
-.file-chip .fname { flex: 1; word-break: break-all; }
-.file-chip .fsize { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.file-chip-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.file-chip .fname { flex: 1; min-width: 0; word-break: break-word; }
+.file-chip .fsize { color: var(--muted); font-size: 13px; white-space: nowrap; flex: none; }
+.file-printer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.file-printer-label { font-size: 12.5px; color: var(--muted); flex: none; }
+.file-chip select.file-printer {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 8px;
+}
 .file-chip button {
   background: transparent; border: none; color: var(--muted);
   font-size: 19px; line-height: 1; padding: 0 4px; cursor: pointer;
@@ -424,15 +450,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 }
 .file-chip button:hover { color: var(--bad); background: transparent; }
 
-/* Choose printers for each file */
-.per-file { margin: 10px 0 12px; }
-.per-file[hidden] { display: none; }
-.printer-option.partial { border-style: dashed; border-color: var(--accent); }
-.file-printers { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 4px 6px; }
-.pchip { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 500; }
+/* Per-file printer header, extra multi-printer chips, and per-file settings scope */
+.printer-pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.printer-pick-head label { margin: 0; }
+.multi-printer-wrap { margin-top: 10px; }
+.file-printers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pchip { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 40px; font-size: 13px; font-weight: 500; }
 .pchip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .pchip:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
 .pchip.on:hover:not(:disabled) { background: var(--accent-dark); color: #fff; }
+.settings-scope { margin: 14px 0 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.settings-scope[hidden] { display: none; }
+.settings-scope + .layout-opts { margin-top: 8px; }
 
 /* --- tables -------------------------------------------------------------- */
 

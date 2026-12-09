@@ -11,8 +11,8 @@ const waitFor = async (fn, ms = 8000) => { const end = Date.now() + ms; while (D
 
 // ---- the page's own helpers, taken straight from its code
 const page = fs.readFileSync(path.join(ROOT, "server", "public", "app.js"), "utf8");
-const take = (name) => page.match(new RegExp("function " + name + "\\([^)]*\\) \\{[\\s\\S]*?\\r?\\n\\}"))[0];
-const helpers = vm.runInNewContext(["printPlan", "describePlan", "commonAbilities"].map(take).join("\n") + "; ({ printPlan, describePlan, commonAbilities })");
+const take = (name) => page.match(new RegExp("(?:async )?function " + name + "\\([^)]*\\) \\{[\\s\\S]*?\\r?\\n\\}"))[0];
+const helpers = vm.runInNewContext(["printPlan", "describePlan", "commonAbilities", "dispatchPrintJobs"].map(take).join("\n") + "; ({ printPlan, describePlan, commonAbilities, dispatchPrintJobs })");
 const X = { id: "x", name: "X", label: "Front laser" }, Y = { id: "y", name: "Y" }, Z = { id: "z", name: "Z" };
 const a = { name: "a.pdf" }, b = { name: "b.pdf" }, c = { name: "c.pdf" };
 const goes = new Map([[a, [X]], [b, [X, Y]], [c, [Y, X, Z]]]);
@@ -98,6 +98,30 @@ function computer(token, printer) {
     ok((await call(sender, "POST", "/api/flips/" + second.flipId + "/answer", { yes: true })).json.state === "continued" && !(await held(up)), "...and the file goes once the last one's paper is turned");
     await waitFor(() => cx.jobs.length === 3 && cy.jobs.length === 3);
     ok(cx.jobs[2].options.pageRanges === "4,2" && cy.jobs[2].options.pageRanges === "4,2", "each printer prints its own back sides");
+
+    // ---- concurrent per-printer dispatch: different printers run in parallel,
+    //      same printer waits in order, and same file waits only for keepHeld send
+    let finishFlip;
+    const flipWait = new Promise((r) => { finishFlip = r; });
+    const events = [];
+    const e1 = { key: 1 }, e2 = { key: 2 };
+    const dispatched = helpers.dispatchPrintJobs([
+      { entry: e1, printer: X, last: false, label: "x1" },
+      { entry: e1, printer: Y, last: true, label: "y1" },
+      { entry: e2, printer: X, last: true, label: "x2" },
+    ], async (job, markSent) => {
+      events.push("start:" + job.label);
+      await sleep(10);
+      markSent();
+      if (job.label === "x1") await flipWait;
+      events.push("end:" + job.label);
+    });
+    await sleep(60);
+    ok(events.includes("start:x1") && events.includes("start:y1") && events.includes("end:y1"), "another printer prints straight away without waiting for a hand-flip on the first");
+    ok(!events.includes("start:x2"), "a second job for the same printer waits until the hand-flip finishes");
+    finishFlip();
+    await dispatched;
+    ok(events.indexOf("end:x1") < events.indexOf("start:x2") && events.includes("end:x2"), "second job on that printer runs right after the hand-flip completes");
   } finally {
     for (const c of open) c.ws.terminate();
     server.kill();

@@ -4,6 +4,35 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.29": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Printing different files on different printers is now simpler: pick each file's printer straight from the dropdown next to its name. The extra \"Choose printers for each file\" tickbox is gone.",
+        "Each file keeps its own settings (Copies, Paper size, Colour and Both sides), and different printers start printing at the same time.",
+        "Need one file on more than one printer? Tap \"Print this file on more than one printer\" under the printer cards.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "වෙනස් ගොනු වෙනස් මුද්‍රණ යන්ත්‍රවල මුද්‍රණය කිරීම දැන් වඩාත් පහසුයි: එක් එක් ගොනුවේ නම අසල ඇති ලැයිස්තුවෙන් මුද්‍රණ යන්ත්‍රය කෙලින්ම තෝරන්න. අමතර “Choose printers for each file” කොටුව ඉවත් කර ඇත.",
+        "සෑම ගොනුවක්ම එහිම සැකසුම් (Copies, Paper size, Colour සහ Both sides) තබා ගන්නා අතර, වෙනස් මුද්‍රණ යන්ත්‍ර එකවර මුද්‍රණය ආරම්භ කරයි.",
+        "එක් ගොනුවක් මුද්‍රණ යන්ත්‍ර කිහිපයකට යැවීමට අවශ්‍ය නම්, මුද්‍රණ යන්ත්‍ර කාඩ්පත් යට ඇති “Print this file on more than one printer” ඔබන්න.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "வெவ்வேறு கோப்புகளை வெவ்வேறு அச்சுப்பொறிகளில் அச்சிடுவது இப்போது எளிதாகியுள்ளது: ஒவ்வொரு கோப்பின் பெயருக்குப் பக்கத்தில் உள்ள பட்டியலிலிருந்து அதன் அச்சுப்பொறியை நேரடியாகத் தேர்ந்தெடுங்கள். கூடுதல் “Choose printers for each file” பெட்டி நீக்கப்பட்டுள்ளது.",
+        "ஒவ்வொரு கோப்பும் அதன் சொந்த அமைப்புகளை (Copies, Paper size, Colour மற்றும் Both sides) வைத்திருக்கும், மேலும் வெவ்வேறு அச்சுப்பொறிகள் ஒரே நேரத்தில் அச்சிடத் தொடங்கும்.",
+        "ஒரு கோப்பைப் பல அச்சுப்பொறிகளில் அச்சிட வேண்டுமா? அச்சுப்பொறி அட்டைகளின் கீழே உள்ள “Print this file on more than one printer” என்பதைத் தட்டுங்கள்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.28": {
     en: {
       title: "What's new in PrintBridge",
