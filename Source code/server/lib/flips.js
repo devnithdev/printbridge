@@ -45,6 +45,7 @@ function add({ job, uploadId, storedPath, backPages, ip, discardHeld = true }) {
 // The wait is over without printing the backs: its copy goes.
 function settle(flip, answer) {
   flip.answer = answer;
+  if (flip.discardHeld && flip.uploadId) held.discard(flip.uploadId);
   fs.unlink(flip.storedPath, () => {});
 }
 

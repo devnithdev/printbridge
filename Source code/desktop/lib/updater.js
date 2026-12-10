@@ -543,7 +543,13 @@ async function check(reason) {
   // The runner is (or was) busy installing: leave it alone.
   if (fs.existsSync(APPLY())) {
     const plan = durable.readJson(APPLY()) || {};
-    if (Date.now() - Math.max(plan.startedAt || 0, plan.runnerAt || 0) < STALE_APPLY_MS || runnerAlive()) return 60 * 1000;
+    if (Date.now() - Math.max(plan.startedAt || 0, plan.runnerAt || 0) < STALE_APPLY_MS || runnerAlive()) {
+      state.status = "installing";
+      state.statusAt = Date.now();
+      if (plan.version) state.latest = Object.assign({}, state.latest, { version: plan.version });
+      writeState(state);
+      return 60 * 1000;
+    }
     log.line("An update to " + plan.version + " didn't finish; tidying up.");
     noteFailure(plan.version, "The update didn't finish (the computer may have been switched off part-way).");
     try { durable.removeJson(APPLY()); } catch (err) { /* fine */ }
@@ -756,6 +762,8 @@ function updateNowOutcome(state, askedAt) {
     case "installing": return { done: true, text: "A new version" + v + " is being installed now. " + name + " restarts by itself in a minute or two." };
     case "waiting-turn": return { done: true, text: "A new version" + v + " was found. Every computer takes its turn within " + spreadText(s.spreadMinutes) + ", so this one will start shortly." + by };
     case "paused": return { done: true, text: "A new version" + v + " is published but on hold for now, so it isn't being installed. This computer stays on version " + VERSION + "." };
+    case "no-file": return { done: true, text: "A new version" + v + " is published, but there is no installer for this kind of computer yet. Download it from the " + name + " download page or ask whoever looks after the computers." };
+    case "download-failed": return { done: true, text: "A new version" + v + " was found, but downloading it didn't work just now.\n\nCheck that this computer is online, then try again." };
     case "manual": return { done: true, text: "A new version" + v + " can't be installed by itself from version " + VERSION + ". Download it from the " + name + " download page and run it." };
     case "failed": case "gave-up": case "retry-later": return { done: true, text: "A new version" + v + " was found, but installing it didn't work here.\n\nRun " + name + " Setup again from the download page, or ask whoever looks after the computers." };
     default: return { done: true, text: name + " looked for a new version. Open \"Check " + name + "\" to see how it went." };

@@ -42,7 +42,7 @@
   --muted: #9ba8ba;
   --line: #2f3b4f;
   --accent: #1E6FBF;
-  --accent-dark: #4b95e0;   /* buttons get lighter, not darker, when pointed at */
+  --accent-dark: #2475c6;   /* buttons get lighter, not darker, when pointed at */
   --accent-soft: #1a2f4a;
   --accent-text: #74b6f4;
   --brand-green: #21A67B;
@@ -347,11 +347,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .printer-option .pmeta { display: block; margin-top: 4px; }
 .printer-option.is-off { opacity: .72; }
 /* Each kind has its own colour, so a dot matrix can't pass for an ordinary printer. */
-.printer-option { --kind: #64748b; border-left: 6px solid var(--kind); }
-.printer-option.kind-laser { --kind: #2563eb; }
-.printer-option.kind-inkjet { --kind: #0d9488; }
-.printer-option.kind-dotmatrix { --kind: #d97706; }
-.printer-option.kind-thermal { --kind: #78716c; }
+.printer-option { --kind: #475569; border-left: 6px solid var(--kind); }
+.printer-option.kind-laser { --kind: #1d4ed8; }
+.printer-option.kind-inkjet { --kind: #0d6962; }
+.printer-option.kind-dotmatrix { --kind: #b45309; }
+.printer-option.kind-thermal { --kind: #57534e; }
 .printer-option.selected { border-left-color: var(--kind); box-shadow: 0 0 0 1.5px var(--accent); }
 /* Colour printers get a faint rainbow wash and black & white ones a darker
    grey, so the two can be told apart at a glance (selected or not). */
@@ -407,14 +407,19 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 
 .file-chip {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 14px;
+}
+.file-chip.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 .file-chip-main {
   display: flex;
@@ -443,12 +448,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
   font-size: 13px;
   border-radius: 8px;
 }
-.file-chip button {
+.file-chip button:not(.fname-btn) {
   background: transparent; border: none; color: var(--muted);
   font-size: 19px; line-height: 1; padding: 0 4px; cursor: pointer;
   min-width: 40px; min-height: 40px;
 }
-.file-chip button:hover { color: var(--bad); background: transparent; }
+.file-chip button:not(.fname-btn):hover { color: var(--bad); background: transparent; }
 
 /* "All files" printer bar & wrapping long filenames on the right settings pane */
 .all-files-printer {
@@ -894,7 +899,7 @@ details.tools summary { cursor: pointer; color: var(--muted); font-size: 13px; w
   background: transparent; border: none; padding: 0; text-align: left;
   color: inherit; font: inherit; font-weight: 450; cursor: pointer;
 }
-.file-chip .fname-btn:hover { background: transparent; text-decoration: underline; }
+.file-chip .fname-btn:hover { color: var(--accent-text); background: transparent; text-decoration: underline; }
 .file-chip:has(.fname-btn) { cursor: pointer; }
 
 /* Tap targets of at least 40px: the look stays, the area to touch grows. */
@@ -913,10 +918,13 @@ header.one-line .theme-btn::after { content: ""; position: absolute; inset: -3px
 
 /* renaming a printer on Printers & setup */
 .name-view { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.name-line { display: inline-flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+.name-line .dot { flex: none; margin-right: 0; }
+.name-line .pname-text { overflow-wrap: anywhere; }
 .name-view .real-name { flex-basis: 100%; margin: 0 0 0 14px; word-break: break-word; }
 .rename-btn { min-height: 40px; padding: 4px 10px; font-size: 13px; }
-.name-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 14em; }
-.name-edit input { flex: 1 1 12em; min-width: 0; }
+.name-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.name-edit input { flex: 1 1 10em; min-width: 8em; }
 .name-edit button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 
 /* tap targets of at least 40px; a note beside the language picker */

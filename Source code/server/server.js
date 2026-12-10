@@ -33,7 +33,7 @@ const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.30";
+const VERSION = "4.2.31";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -46,6 +46,7 @@ const app = express();
 app.set("trust proxy", 1);
 
 app.use(express.json({ limit: "1mb" }));
+app.use((req, res, next) => { if (!req.body || typeof req.body !== "object") req.body = {}; next(); });
 app.use(device.attachDevice);
 
 const storage = multer.diskStorage({
@@ -421,7 +422,12 @@ app.post("/api/print", upload.single("file"), handleAsync(async (req, res) => {
     fs.copyFileSync(fromHeld.storedPath, storedPath);
     if (backPages) {
       backsPath = path.join(UPLOAD_DIR, newId("f") + ".pdf");
-      fs.copyFileSync(fromHeld.storedPath, backsPath);
+      try {
+        fs.copyFileSync(fromHeld.storedPath, backsPath);
+      } catch (err) {
+        try { fs.unlinkSync(storedPath); } catch (e) {}
+        throw err;
+      }
     }
     originalName = fromHeld.originalName;
   } else if (fromHeld) {
@@ -608,7 +614,8 @@ app.post("/api/help", (req, res) => {
 
   lastHelpAt.set(req.deviceId, Date.now());
   lastHelpAt.set("ip:" + req.ip, Date.now());
-  const alert = help.create(device.cleanLabel(req.body.label), req.body.message);
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const alert = help.create(device.cleanLabel(body.label), body.message);
   res.json({ ok: true, alert: help.publicAlert(alert) });
 });
 
@@ -676,7 +683,7 @@ app.post("/api/manage/printers/:id/hidden", (req, res) => {
     res.status(404).json({ error: "No such printer." });
     return;
   }
-  printer.hidden = !!req.body.hidden;
+  printer.hidden = !!(req.body && req.body.hidden);
   save();
   agents.persistSettings();
   jobs.broadcastQueue();
@@ -830,7 +837,7 @@ app.post("/api/manage/computers/:id/standby", onlyOnMainComputer, (req, res) => 
 // normally calls this itself during its own setup, so nobody has to copy
 // and paste anything.
 app.post("/api/manage/computers", (req, res) => {
-  const name = String(req.body.name || "").trim().slice(0, 60) || "printer-computer";
+  const name = String((req.body && req.body.name) || "").trim().slice(0, 60) || "printer-computer";
   const token = newToken();
   const agent = {
     id: newId("agt"),
@@ -1043,7 +1050,8 @@ app.get("/api/remote", (req, res) => {
   res.json(Object.assign({ local: true }, s));
 });
 app.post("/api/remote/connect", onlyHere, unlocked, remoteAsync(async (req, res) => {
-  await remote.connect(req.body.relayUrl, req.body.claim);
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  await remote.connect(body.relayUrl, body.claim);
   res.json({ ok: true });
 }));
 app.post("/api/remote/disconnect", onlyHere, unlocked, (req, res) => {

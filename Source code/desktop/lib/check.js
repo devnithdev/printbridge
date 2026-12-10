@@ -462,9 +462,9 @@ h1 { font-size:26px; margin:0 0 4px; color:var(--brand); }
 .sub { color:var(--soft); margin:0 0 24px; }
 .verdict { font-size:20px; font-weight:600; margin:0 0 16px; }
 .verdict.good { color:var(--ok); } .verdict.bad { color:var(--bad); }
-ul { list-style:none; margin:0; padding:0; background:var(--card); border:1px solid var(--line); border-radius:12px; }
-li { display:flex; gap:14px; padding:14px 18px; border-top:1px solid var(--line); }
-li:first-child { border-top:none; }
+ul.checks { list-style:none; margin:0; padding:0; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+ul.checks li { display:flex; gap:14px; padding:14px 18px; border-top:1px solid var(--line); }
+ul.checks li:first-child { border-top:none; }
 .i { flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-weight:700; border:2px solid currentColor; }
 ${itContact.CSS}
 .ok .i { color:var(--ok); } .bad .i { color:var(--bad); } .wait .i { color:var(--soft); }
@@ -479,7 +479,7 @@ h3 { font-size:14px; margin:18px 0 6px; }
 <p class="sub">${esc({ main: "Main computer", printer: "Printer computer", client: "Computer that only prints" }[settings.role])} &middot; ${esc(os.hostname())} &middot; checked ${esc(new Date().toLocaleString())}</p>
 <p class="verdict ${problems ? "bad" : "good"}">${problems ? (problems === 1 ? "One thing needs attention" : problems + " things need attention") : "Everything is working"}</p>
 ${problems ? help : ""}
-<ul>
+<ul class="checks">
 ${rows.map((r) => `<li class="${r.ok === true ? "ok" : r.ok === false ? "bad" : "wait"}"><span class="i">${icon(r.ok)}</span><div><div class="t">${r.title}</div>${r.detail ? `<div class="d">${r.detail}</div>` : ""}</div></li>`).join("\n")}
 </ul>
 ${problems ? "" : help}

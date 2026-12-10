@@ -57,6 +57,11 @@ function send(messages) {
     ok(own && own.status !== 403, "this computer's own page still counts");
     const badJson = await request("POST", "/api/remote/disconnect", { host: "localhost:" + PORT }, "{oops");
     ok(badJson && badJson.status === 400, "a body that isn't JSON gets 400, not a server error");
+
+    for (const p of ["/api/help", "/api/manage/printers/missing/hidden", "/api/manage/computers", "/api/remote/connect"]) {
+      const noType = await request("POST", p, { host: "localhost:" + PORT, "content-type": "text/plain" }, "");
+      ok(noType && noType.status < 500 && (await alive()), "POST " + p + " without JSON body does not crash or return 500");
+    }
   } finally {
     web.kill();
     fs.rmSync(dir, { recursive: true, force: true });

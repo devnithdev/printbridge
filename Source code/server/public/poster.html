@@ -106,6 +106,7 @@
     /* Small phones: let the sign and its code fit the screen (printing is unaffected). */
     @media screen and (max-width: 480px) {
       .poster { padding: 30px 14px 24px; }
+      .poster h2 { font-size: clamp(28px, 8.5vw, 38px); overflow-wrap: anywhere; }
       .poster .qr { max-width: 100%; box-sizing: border-box; }
       .poster .qr svg { display: block; width: 100%; height: auto; max-width: 280px; }
     }

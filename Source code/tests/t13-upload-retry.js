@@ -7,7 +7,7 @@ const src = fs.readFileSync(path.join(__dirname, "../server/public/app.js"), "ut
 const code = src.slice(src.indexOf("const UPLOAD_TRIES"), src.indexOf("async function loadPreview"));
 
 function setup() {
-  const sent = [], timers = new Map(); let nextTimer = 1;
+  const sent = [], timers = new Map(); let nextTimer = 1, fileListRebuilds = 0, previewRebuilds = 0;
   class XHR {
     constructor() { this.upload = {}; sent.push(this); }
     open() {} send() {}
@@ -17,12 +17,12 @@ function setup() {
     FormData: class { append() {} }, XMLHttpRequest: XHR, fetch: () => Promise.resolve(),
     setTimeout: (fn, ms) => { timers.set(nextTimer, { fn, ms }); return nextTimer++; },
     clearTimeout: (id) => timers.delete(id),
-    renderPrintModal() {}, renderFileList() {}, renderPreview() {}, loadPreview() {},
+    renderPrintModal() {}, renderFileList() { fileListRebuilds++; }, renderPreview() { previewRebuilds++; }, loadPreview() {},
     pendingFiles: [], activeIndex: 0,
   };
-  vm.runInNewContext(code + "\nthis.uploadEntry = uploadEntry;", box);
+  vm.runInNewContext(code + "\nthis.uploadEntry = uploadEntry; this.uploadSoon = uploadSoon; this.getUploadsRunning = () => uploadsRunning;", box);
   const quiet = () => { const [[id, t]] = timers; timers.delete(id); t.fn(); return t.ms; };
-  return { box, sent, timers, quiet };
+  return { box, sent, timers, quiet, counts: () => ({ fileListRebuilds, previewRebuilds }) };
 }
 const entry = (name) => ({ name, file: {}, status: "uploading", progress: 0 });
 const finish = (x) => { x.upload.onprogress({ lengthComputable: true, loaded: 1, total: 1 }); };
@@ -59,5 +59,19 @@ const answer = (x) => { x.status = 200; x.responseText = JSON.stringify({ upload
   const { box, sent, timers } = setup(); const e = entry("a.pdf");
   box.uploadEntry(e); e.cancelled = true; sent[0].abort();
   ok(timers.size === 0 && sent.length === 1, "closing the screen stops it without sending again");
+}
+{ // slot accounting across quiet timeout retry + in-place progress update without rebuilding dropdowns
+  const { box, sent, quiet, counts } = setup();
+  const sizeEl = { textContent: "" };
+  const e = Object.assign(entry("b.pdf"), { sizeEl });
+  box.pendingFiles.push(e);
+  box.uploadSoon(e);
+  ok(box.getUploadsRunning() === 1, "upload takes one running slot");
+  sent[0].upload.onprogress({ lengthComputable: true, loaded: 1, total: 4 });
+  ok(sizeEl.textContent === "Sending 25%" && counts().fileListRebuilds === 0 && counts().previewRebuilds === 0, "progress updates the row badge in place without rebuilding dropdowns");
+  quiet();
+  ok(box.getUploadsRunning() === 1 && sent.length === 2, "quiet retry keeps its single running slot without double-counting");
+  finish(sent[1]); answer(sent[1]);
+  ok(box.getUploadsRunning() === 0, "finishing after retry releases the running slot cleanly");
 }
 console.log(n + " checks passed");

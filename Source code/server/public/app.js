@@ -419,19 +419,22 @@ function newEntry(fields) {
     customPrinters: false, // user chose a printer for this file specifically
     tryOtherPrinter: "false",
     options: defaultEntryOptions(),
-    customOptions: false,
     pictures: new Map(),   // "page@width" -> address of the rendered picture
     previewError: "",
   }, fields);
 }
 
+let modalEpoch = 0;
+
 async function showPrintModal(message) {
+  const epoch = modalEpoch;
   activeIndex = 0;
   $("printMessage").className = "modal-message" + (message ? " warn" : "");
   $("printMessage").textContent = message || "";
   if (!printers.length) {
     try { await loadPrinters(true); } catch (err) { /* shown below as "no printers" */ }
   }
+  if (epoch !== modalEpoch) return;
   syncDefaultPrinters();
   renderPrinterChoices();
   $("printModal").hidden = false;
@@ -449,6 +452,7 @@ function closePrintModal() {
 
 // Anything uploaded but not printed is thrown away on the website too.
 function discardPending() {
+  modalEpoch++;
   for (const entry of pendingFiles) {
     entry.cancelled = true;
     if (entry.xhr) { try { entry.xhr.abort(); } catch (err) { /* already done */ } }
@@ -488,6 +492,14 @@ function pumpUploads() {
   }
 }
 
+function entryStatusText(entry) {
+  if (entry.status === "uploading") return "Sending " + entry.progress + "%";
+  if (entry.status === "preparing") return "Getting it ready...";
+  if (entry.status === "error") return "Can't print";
+  if (entry.pageCount) return entry.pageCount + (entry.pageCount === 1 ? " page" : " pages");
+  return typeof formatSize === "function" ? formatSize(entry.size) : "";
+}
+
 function uploadEntry(entry) {
   const form = new FormData();
   form.append("file", entry.file);
@@ -496,15 +508,16 @@ function uploadEntry(entry) {
   entry.tries = (entry.tries || 0) + 1;
   const quietMs = /\.pdf$/i.test(entry.name) ? QUIET_MS_PDF : QUIET_MS_OTHER;
   let quietTimer;
+  let retrying = false;
   const failed = (message) => {
     entry.xhr = null;
     if (entry.cancelled) return;
     if (entry.tries < UPLOAD_TRIES) {
       // An earlier try that did arrive is never printed, and is deleted after an hour (held.js).
+      retrying = true;
       entry.status = "uploading";
       entry.progress = 0;
       renderPrintModal();
-      entry.retrying = true; // keeps its place among the three
       uploadEntry(entry);
       return;
     }
@@ -518,24 +531,31 @@ function uploadEntry(entry) {
     clearTimeout(quietTimer);
     const waiting = entry.progress >= 100 ? pendingFiles.filter((e) => e.status === "preparing").length : 0;
     quietTimer = setTimeout(() => {
+      if (entry.tries < UPLOAD_TRIES && !entry.cancelled) retrying = true;
       xhr.abort();
       failed("The connection to the printing website stopped. Check the Wi-Fi and try again.");
     }, quietMs * Math.max(1, waiting));
   };
   xhr.open("POST", "/api/uploads");
   xhr.upload.onprogress = (event) => {
+    const wasStatus = entry.status;
     if (event.lengthComputable) {
       entry.progress = Math.round((event.loaded / event.total) * 100);
       if (entry.progress >= 100) entry.status = "preparing";
     }
     watchForQuiet();
     if (!event.lengthComputable) return;
-    renderFileList();
-    if (pendingFiles[activeIndex] === entry) renderPreview();
+    if (entry.sizeEl) {
+      entry.sizeEl.textContent = entryStatusText(entry);
+      if (entry.status !== wasStatus && pendingFiles[activeIndex] === entry) renderPreview();
+    } else {
+      renderFileList();
+      if (entry.status !== wasStatus && pendingFiles[activeIndex] === entry) renderPreview();
+    }
   };
   xhr.onloadend = () => {
     clearTimeout(quietTimer);
-    if (entry.retrying) { entry.retrying = false; return; } // the next try carries on in its place
+    if (retrying) return; // this attempt handed its slot to the retry
     if (entry.slot) { entry.slot = false; uploadsRunning = Math.max(0, uploadsRunning - 1); pumpUploads(); }
   };
   xhr.onload = () => {
@@ -633,6 +653,7 @@ function renderPrintModal() {
 }
 
 function renderFileList() {
+  $("printModalTitle").textContent = pendingFiles.length > 1 ? "Print these " + pendingFiles.length + " files?" : "Print this?";
   const box = $("fileList");
   box.innerHTML = "";
   const usablePrinters = printers.filter((p) => !p.broken);
@@ -644,7 +665,7 @@ function renderFileList() {
 
   pendingFiles.forEach((entry, index) => {
     const row = document.createElement("div");
-    row.className = "file-chip" + (index === activeIndex && pendingFiles.length > 1 ? " active" : "") +
+    row.className = "file-chip stacked" + (index === activeIndex && pendingFiles.length > 1 ? " active" : "") +
       (entry.status === "error" ? " failed" : "");
     const select = () => { activeIndex = index; renderPrinterChoices(); };
     if (pendingFiles.length > 1) row.onclick = select; // a click anywhere on the row; the name is the keyboard way in
@@ -664,12 +685,8 @@ function renderFileList() {
 
     const size = document.createElement("span");
     size.className = "fsize";
-    size.textContent =
-      entry.status === "uploading" ? "Sending " + entry.progress + "%" :
-      entry.status === "preparing" ? "Getting it ready..." :
-      entry.status === "error" ? "Can't print" :
-      entry.pageCount ? entry.pageCount + (entry.pageCount === 1 ? " page" : " pages") :
-      formatSize(entry.size);
+    size.textContent = entryStatusText(entry);
+    entry.sizeEl = size;
     top.appendChild(size);
 
     if (pendingFiles.length > 1) {
@@ -686,7 +703,8 @@ function renderFileList() {
         discardPending();
         pendingFiles = rest;
         if (!pendingFiles.length) { closePrintModal(); return; }
-        activeIndex = Math.min(activeIndex, pendingFiles.length - 1);
+        if (index < activeIndex) activeIndex--;
+        else activeIndex = Math.min(activeIndex, pendingFiles.length - 1);
         renderPrinterChoices();
       };
       top.appendChild(remove);
@@ -1185,6 +1203,9 @@ function syncDefaultPrinters() {
     chosenPrinterId = usable.length === 1 ? usable[0].id : null;
   }
   for (const e of pendingFiles) {
+    for (const id of [...e.printerIds]) {
+      if (!printers.some((p) => p.id === id)) e.printerIds.delete(id);
+    }
     if (!e.printerIds.size && !e.customPrinters && chosenPrinterId) {
       e.printerIds.add(chosenPrinterId);
     }
@@ -1194,7 +1215,7 @@ function syncDefaultPrinters() {
 
 function isPerFileMode() {
   if (pendingFiles.length < 2) return false;
-  const keys = new Set(pendingFiles.map((e) => printersFor(e).map((p) => p.id).sort().join(",")).filter(Boolean));
+  const keys = new Set(pendingFiles.map((e) => printersFor(e).map((p) => p.id).sort().join(",")));
   return keys.size > 1;
 }
 
@@ -1274,7 +1295,7 @@ function renderPrinterPick() {
       (printer.broken ? '<span class="chip broken">Out of order</span>' : "") +
       "</span>" +
       '<span class="pmeta"><span class="dot ' + (printer.online ? "on" : "off") + '"></span>' +
-      escapeHtml(printer.computerName) + (printer.online ? "" : " &mdash; off right now, it will wait") + "</span>" +
+      escapeHtml(printer.computerName) + (printer.online ? "" : " - off right now, it will wait") + "</span>" +
       (printer.broken ? '<span class="pproblem">Marked out of order at the office. Choose another printer.</span>'
         : printer.online && printer.problem ? '<span class="pproblem">' + escapeHtml(printer.problem) + "</span>" : "") + "</span>";
     if (printer.broken) {
@@ -1473,7 +1494,18 @@ function clampEntryOptions(entry) {
     entry.options.sides = "one-sided";
   }
 
-  if (chosen.length !== 1) entry.tryOtherPrinter = "false";
+  if (chosen.length !== 1) {
+    entry.tryOtherPrinter = "false";
+  } else {
+    const printer = chosen[0];
+    const kind = printer && KINDS[printer.kind] && printer.kind !== "unknown" ? printer.kind : null;
+    const swap = kind && OFFICE_SWAP[kind];
+    const same = !!(kind && printers.some((p) => p.id !== printer.id && p.kind === kind && !p.broken));
+    const other = !!(swap && printers.some((p) => p.kind === swap && !p.broken));
+    if (entry.tryOtherPrinter === "other" && !other) entry.tryOtherPrinter = same ? "same" : "false";
+    else if (entry.tryOtherPrinter === "same" && !same) entry.tryOtherPrinter = "false";
+    else if (entry.tryOtherPrinter !== "same" && entry.tryOtherPrinter !== "other") entry.tryOtherPrinter = "false";
+  }
 }
 
 function renderSettingsScope() {
@@ -1772,9 +1804,14 @@ function setupPrintModal() {
   $("printButton").addEventListener("click", submitPrint);
   $("bucketButton").addEventListener("click", addToBucket);
   $("bucketPrint").addEventListener("click", () => openHeldFiles(bucket, true));
-  const saveFailover = () => {
+  const saveFailover = (event) => {
     const entry = activeEntry();
     if (!entry) return;
+    if (event && event.target === $("failover") && !$("failover").checked) {
+      $("otherKind").checked = false;
+    } else if (event && event.target === $("otherKind") && $("otherKind").checked && !$("sameKindLine").hidden) {
+      $("failover").checked = true;
+    }
     entry.tryOtherPrinter = $("otherKind").checked ? "other" : $("failover").checked ? "same" : "false";
     renderSettingsScope();
   };
@@ -1843,7 +1880,7 @@ async function submitPrint() {
 // order is the moment it is sent.
 
 const COUNTDOWN_SECONDS = 7;
-let countdown = null; // { jobs, ready, common, tryOtherPrinter, left, timer }
+let countdown = null; // { jobs, ready, left, timer }
 
 function startCountdown(plan) {
   closePageView();
@@ -1872,9 +1909,16 @@ function showCountdownSeconds(n) {
 
 // Printers may have changed while this screen was away (marked out of order, switched off).
 async function refreshPrintersNow() {
+  const epoch = modalEpoch;
+  const before = JSON.stringify(printers.map((p) => [p.id, p.broken, p.online, p.kind, p.label, p.name, p.problem]));
   try { await loadPrinters(true); } catch (err) { return; }
+  if (epoch !== modalEpoch || $("printModal").hidden) return;
+  const after = JSON.stringify(printers.map((p) => [p.id, p.broken, p.online, p.kind, p.label, p.name, p.problem]));
+  if (before === after) return;
+  const focusedId = document.activeElement && document.activeElement.id;
   syncDefaultPrinters();
   renderPrinterChoices();
+  if (focusedId && $(focusedId)) $(focusedId).focus();
 }
 
 function stopCountdown() {
@@ -1930,7 +1974,7 @@ async function sendPrints(plan) {
       uploadId: job.entry.uploadId,
       printerId: job.printer.id,
       options: Object.assign({}, opts, byHand ? { sides: "one-sided" } : {}, { pageRanges }),
-      tryOtherPrinter: byHand ? "false" : (job.tryOtherPrinter || plan.tryOtherPrinter || "false"), // the backs must go to the same printer
+      tryOtherPrinter: byHand ? "false" : (job.tryOtherPrinter || "false"), // the backs must go to the same printer
       label,
       backPages,
       keepHeld: job.last ? undefined : "true", // the next printer still needs the file
@@ -1940,7 +1984,7 @@ async function sendPrints(plan) {
   const several = jobs.some((j) => j.printer.id !== jobs[0].printer.id);
   await dispatchPrintJobs(jobs, async (job, markSent) => {
     const { entry } = job;
-    const opts = job.options || plan.common || defaultEntryOptions();
+    const opts = job.options || defaultEntryOptions();
     const byHand = opts.sides === HAND_FLIP;
     const name = entry.name + (several ? " on " + (job.printer.label || job.printer.name) : "");
     const noteKey = job.printer.id + ":" + entry.key;
@@ -2150,7 +2194,7 @@ async function loadBucket() {
 
 function renderBucket() {
   $("bucketCard").hidden = !bucket.length;
-  $("bucketNote").textContent = "\u2014 " + bucket.length + (bucket.length === 1 ? " file" : " files");
+  $("bucketNote").textContent = "- " + bucket.length + (bucket.length === 1 ? " file" : " files");
   $("bucketPrint").textContent = bucket.length > 1 ? "Print bucket (" + bucket.length + " files)" : "Print bucket";
   const box = $("bucketList");
   box.innerHTML = "";

@@ -4,6 +4,35 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.31": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Cleaner Print & bucket screens: files in Your bucket sit neatly on one line, removing an extra file keeps your chosen file open, and printer dropdowns stay open while files finish sending.",
+        "Clearer on phones and tablets: printer status dots stay beside their names, Rename boxes and Tamil/Sinhala wall signs fit small screens, and printer badges are easier to read.",
+        "Smoother updates and two-sided printing: Update PrintBridge now responds right away when an update is installing, and stopping a hand-flipped print cleans up cleanly.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "වඩාත් පැහැදිලි මුද්‍රණ සහ Bucket තිර: Bucket එකේ ගොනු පිළිවෙලට තනි පේළියේ පෙන්වන අතර, අමතර ගොනුවක් ඉවත් කළත් ඔබ තෝරාගත් ගොනුව එලෙසම පවතී.",
+        "දුරකථන සහ කුඩා තිර සඳහා පහසු දසුන: මුද්‍රණ යන්ත්‍රයේ තත්ත්ව තිත නම අසලම රැඳී පවතින අතර, Rename කොටු සහ සිංහල/දෙමළ බිත්ති පෝස්ටර් කුඩා තිරවලට හොඳින් ගැළපේ.",
+        "වඩාත් විශ්වාසදායක යාවත්කාලීන සහ දෙපැත්ත මුද්‍රණය: යාවත්කාලීනයක් ස්ථාපනය වෙමින් පවතින විට එය වහාම දන්වන අතර, අතින් දෙපැත්ත මුද්‍රණය නැවැත්වූ විට ඉතිරි ගොනු පිරිසිදුව ඉවත් වේ.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "தெளிவான அச்சு மற்றும் Bucket திரைகள்: Bucket-இல் உள்ள கோப்புகள் ஒரே வரியில் நேர்த்தியாகத் தெரியும்; கூடுதல் கோப்பை நீக்கினாலும் நீங்கள் பார்த்த கோப்பு மாறாது.",
+        "தொலைபேசிகளில் தெளிவான அமைப்பு: அச்சுப்பொறி நிலைப் புள்ளி பெயருக்கு அருகிலேயே இருக்கும்; Rename பெட்டியும் தமிழ்/சிங்கள சுவர் அறிவிப்புகளும் சிறிய திரைகளில் சரியாகப் பொருந்தும்.",
+        "நம்பகமான புதுப்பிப்புகள் மற்றும் இருபக்க அச்சிடுதல்: புதுப்பிப்பு நடக்கும்போது உடனே தகவல் காட்டும்; கையால் திருப்பி அச்சிடுவதை நிறுத்தினால் கோப்புகள் சுத்தமாக நீக்கப்படும்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.30": {
     en: {
       title: "What's new in PrintBridge",
@@ -366,7 +395,7 @@ var WHATS_NEW = {
       items: [
         "ගොනු කිහිපයක් ඔබේ “bucket” එකට දමා, පසුව සියල්ල එකවර මුද්‍රණය කළ හැක.",
         "මුද්‍රණය ඔබූ පසු, එය අවලංගු කිරීමට හෝ වෙනස් කිරීමට තත්පර 7ක් ලැබේ. වහාම මුද්‍රණය කිරීමටද හැක.",
-        "පැයකට වඩා රැදී සිටින මුද්‍රණ ස්වයංක්‍රීයව ඉවත් වේ. එබැවින් පැරණි දේ අනපේක්ෂිතව මුද්‍රණය නොවේ.",
+        "පැයකට වඩා රැඳී සිටින මුද්‍රණ ස්වයංක්‍රීයව ඉවත් වේ. එබැවින් පැරණි දේ අනපේක්ෂිතව මුද්‍රණය නොවේ.",
       ],
       ok: "හරි",
     },

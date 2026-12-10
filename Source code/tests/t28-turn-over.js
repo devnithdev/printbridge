@@ -179,6 +179,25 @@ function computer(token, host, printer) {
   flips.expire(Date.now() + 121 * 60 * 1000);
   ok(!flips.find(f.id, me), "...and later forgotten");
 
+  const held = require(ROOT + "/server/lib/held");
+  const heldPdf = path.join(process.env.PRINT_UPLOAD_DIR, "held-discard.pdf");
+  const backsStopPdf = path.join(process.env.PRINT_UPLOAD_DIR, "backs-stop.pdf");
+  fs.writeFileSync(heldPdf, "%PDF-");
+  fs.writeFileSync(backsStopPdf, "%PDF-");
+  const hStop = held.create({ storedPath: heldPdf, originalName: "stop.pdf", size: 5 });
+  const fStop = flips.add({ job: Object.assign({}, job, { id: "job_stop" }), uploadId: hStop.id, storedPath: backsStopPdf, backPages: "2", ip: "10.0.0.9", discardHeld: true });
+  flips.answer(fStop, false);
+  ok(!held.get(hStop.id) && (await waitFor(() => !fs.existsSync(heldPdf) && !fs.existsSync(backsStopPdf))), "pressing Stop here discards both the backs copy and the held file");
+
+  const heldExpPdf = path.join(process.env.PRINT_UPLOAD_DIR, "held-exp.pdf");
+  const backsExpPdf = path.join(process.env.PRINT_UPLOAD_DIR, "backs-exp.pdf");
+  fs.writeFileSync(heldExpPdf, "%PDF-");
+  fs.writeFileSync(backsExpPdf, "%PDF-");
+  const hExp = held.create({ storedPath: heldExpPdf, originalName: "exp.pdf", size: 5 });
+  flips.add({ job: Object.assign({}, job, { id: "job_exp" }), uploadId: hExp.id, storedPath: backsExpPdf, backPages: "2", ip: "10.0.0.9", discardHeld: true });
+  flips.expire(Date.now() + 61 * 60 * 1000);
+  ok(!held.get(hExp.id) && (await waitFor(() => !fs.existsSync(heldExpPdf) && !fs.existsSync(backsExpPdf))), "expiring after an hour discards both the backs copy and the held file");
+
   // ---- the program on the printer's computer
   const { watcher } = require(ROOT + "/desktop/lib/flipwatch");
   require(ROOT + "/desktop/lib/paths").writeSettings({ role: "printer", name: "Desk", server: "" });

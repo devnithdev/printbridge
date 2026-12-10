@@ -85,13 +85,16 @@ async function loadWhere() {
 function nameView(printer, cell) {
   const box = document.createElement("div");
   box.className = "name-view";
+  const line = document.createElement("span");
+  line.className = "name-line";
   const dot = document.createElement("span");
   dot.className = "dot " + (printer.online ? "on" : "off");
-  box.appendChild(dot);
+  line.appendChild(dot);
   const text = document.createElement("span");
   text.className = "pname-text";
   text.textContent = printer.label;
-  box.appendChild(text);
+  line.appendChild(text);
+  box.appendChild(line);
   const rename = document.createElement("button");
   rename.type = "button";
   rename.className = "secondary rename-btn";
@@ -469,6 +472,8 @@ function escapeHtml(value) {
 
 // --- Printer tools: clear a printer's queue (tucked away in a <details>) ----
 
+let clearingQueue = false;
+
 function fillClearPick(list) {
   const pick = $("clearPick");
   if (!pick || document.activeElement === pick) return;
@@ -481,13 +486,14 @@ function fillClearPick(list) {
     pick.appendChild(o);
   }
   if (list.some((p) => p.id === was)) pick.value = was;
-  $("clearQueue").disabled = !list.length;
+  $("clearQueue").disabled = clearingQueue || !list.length;
 }
 
 $("clearQueue").onclick = async () => {
   const pick = $("clearPick");
   const name = pick.selectedOptions[0] ? pick.selectedOptions[0].textContent : "";
   if (!pick.value || !confirm("Clear the queue of " + name + "?\n\nEverything waiting for it is thrown away and won't print. People will need to send theirs again.")) return;
+  clearingQueue = true;
   $("clearQueue").disabled = true;
   try {
     const r = await api("/api/manage/printers/" + encodeURIComponent(pick.value) + "/clear-queue", { method: "POST" });
@@ -496,6 +502,7 @@ $("clearQueue").onclick = async () => {
   } catch (err) {
     setPageMessage(err.message, "error");
   } finally {
-    $("clearQueue").disabled = false;
+    clearingQueue = false;
+    $("clearQueue").disabled = !$("clearPick").options.length;
   }
 };

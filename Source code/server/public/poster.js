@@ -35,6 +35,7 @@ const PRINT_TEXT = { wall: "Print this sign", card: "Print the desk cards", stic
       "address other devices could use. Connect it to the office Wi-Fi and reload.";
     $("posterAddress").textContent = "(not on a network)";
     current = null; // no address to put on a sign: never a "localhost" one that nobody else can reach
+    showLanguage();
     return;
   }
 

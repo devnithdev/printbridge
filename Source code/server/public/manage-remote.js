@@ -200,9 +200,12 @@
     b.disabled = false;
   }
   $("rmUnlock").onclick = doUnlock;
-  $("rmUnlockCode").addEventListener("keydown", (e) => { if (e.key === "Enter") doUnlock(); });
+  $("rmUnlockCode").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("rmUnlock").disabled) doUnlock(); });
   $("rmLock").onclick = async () => {
-    try { await post("/api/remote/lock"); } catch (err) { setPageMessage(err.message, "error"); } finally { await refresh(); }
+    const b = $("rmLock");
+    b.disabled = true;
+    try { await post("/api/remote/lock"); } catch (err) { setPageMessage(err.message, "error"); }
+    finally { b.disabled = false; await refresh(); }
   };
 
   $("rmConnect").onclick = async () => {
@@ -235,10 +238,13 @@
 
   $("rmDisconnect").onclick = async () => {
     if (!confirm("Disconnect the drop page? Nobody can print from outside until it is connected again (the people and their codes are kept).")) return;
-    try { await post("/api/remote/disconnect"); } catch (err) { setPageMessage(err.message, "error"); } finally { await refresh(); }
+    const b = $("rmDisconnect");
+    b.disabled = true;
+    try { await post("/api/remote/disconnect"); } catch (err) { setPageMessage(err.message, "error"); }
+    finally { b.disabled = false; await refresh(); }
   };
 
   refresh();
-  // Not while someone is using a button or field in the people table: rebuilding would drop it.
-  setInterval(() => { const a = document.activeElement; if (a && a.closest && a.closest("#rmPeople")) return; refresh(); }, 10000);
+  // Not while someone is using a button, checkbox or field in the people/printer tables: rebuilding would drop focus.
+  setInterval(() => { const a = document.activeElement; if (a && a.closest && a.closest("#rmPeople, #rmPrinters")) return; refresh(); }, 10000);
 })();
