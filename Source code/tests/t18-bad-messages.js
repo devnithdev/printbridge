@@ -63,8 +63,11 @@ function send(messages) {
       ok(noType && noType.status < 500 && (await alive()), "POST " + p + " without JSON body does not crash or return 500");
     }
   } finally {
-    web.kill();
-    fs.rmSync(dir, { recursive: true, force: true });
+    if (!exited) {
+      web.kill();
+      await Promise.race([new Promise((r) => web.once("exit", r)), sleep(2000)]);
+    }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
   console.log(n + " checks passed");
 })().catch((err) => { console.error(err); process.exit(1); });
