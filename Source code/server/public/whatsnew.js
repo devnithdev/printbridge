@@ -4,6 +4,35 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.30": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Simpler screen for multiple files: when printing 2 or more files, the big printer cards on the right are hidden so you pick printers in one place (on each file on the left, or use \"All files\" at the top).",
+        "Your print settings (Pages, Copies, Paper size, Colour and Sides) now sit right at the top on the right without scrolling past printer cards.",
+        "Removed \"Print this file on more than one printer\" to keep the screen clean.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "ගොනු කිහිපයක් මුද්‍රණය කිරීමේදී පහසු තිරය: ගොනු 2ක් හෝ වැඩි ගණනක් තෝරා ඇති විට දකුණු පස විශාල මුද්‍රණ යන්ත්‍ර කාඩ්පත් සඟවා ඇත. වම් පස ඇති ගොනු ලැයිස්තුවෙන් (හෝ ඉහළින් ඇති \"All files\" මගින්) මුද්‍රණ යන්ත්‍ර තෝරන්න.",
+        "ඔබේ මුද්‍රණ සැකසුම් (Pages, Copies, Paper size, Colour සහ Sides) දැන් දකුණු පස ඉහළින්ම පෙනේ.",
+        "තිරය පිරිසිදුව තබා ගැනීමට \"Print this file on more than one printer\" ඉවත් කර ඇත.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "பல கோப்புகளை அச்சிடும் திரை எளிதாக்கப்பட்டுள்ளது: 2 அல்லது அதற்கு மேற்பட்ட கோப்புகள் இருக்கும்போது வலதுபுற பெரிய அச்சுப்பொறி அட்டைகள் மறைக்கப்படும். இடதுபுற கோப்புப் பட்டியலில் (அல்லது மேலே உள்ள \"All files\" மூலம்) அச்சுப்பொறிகளைத் தேர்ந்தெடுக்கவும்.",
+        "உங்கள் அச்சு அமைப்புகள் (Pages, Copies, Paper size, Colour மற்றும் Sides) இப்போது வலதுபுறத்தில் மேலேயே தெரியும்.",
+        "திரையை எளிமையாக வைத்திருக்க \"Print this file on more than one printer\" நீக்கப்பட்டுள்ளது.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.29": {
     en: {
       title: "What's new in PrintBridge",
