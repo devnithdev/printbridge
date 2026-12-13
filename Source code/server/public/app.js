@@ -450,18 +450,21 @@ function closePrintModal() {
   discardPending();
 }
 
+function discardEntry(entry) {
+  if (!entry) return;
+  entry.cancelled = true;
+  if (entry.xhr) { try { entry.xhr.abort(); } catch (err) { /* already done */ } }
+  if (entry.pdf) { try { entry.pdf.destroy(); } catch (err) { /* already gone */ } }
+  for (const picture of entry.pictures.values()) URL.revokeObjectURL(picture);
+  if (entry.uploadId && !entry.printed && !entry.inBucket) {
+    fetch("/api/uploads/" + encodeURIComponent(entry.uploadId), { method: "DELETE" }).catch(() => {});
+  }
+}
+
 // Anything uploaded but not printed is thrown away on the website too.
 function discardPending() {
   modalEpoch++;
-  for (const entry of pendingFiles) {
-    entry.cancelled = true;
-    if (entry.xhr) { try { entry.xhr.abort(); } catch (err) { /* already done */ } }
-    if (entry.pdf) { try { entry.pdf.destroy(); } catch (err) { /* already gone */ } }
-    for (const picture of entry.pictures.values()) URL.revokeObjectURL(picture);
-    if (entry.uploadId && !entry.printed && !entry.inBucket) {
-      fetch("/api/uploads/" + encodeURIComponent(entry.uploadId), { method: "DELETE" }).catch(() => {});
-    }
-  }
+  for (const entry of pendingFiles) discardEntry(entry);
   pendingFiles = [];
 }
 
@@ -509,6 +512,7 @@ function uploadEntry(entry) {
   const quietMs = /\.pdf$/i.test(entry.name) ? QUIET_MS_PDF : QUIET_MS_OTHER;
   let quietTimer;
   let retrying = false;
+  let timedOut = false;
   const failed = (message) => {
     entry.xhr = null;
     if (entry.cancelled) return;
@@ -531,6 +535,7 @@ function uploadEntry(entry) {
     clearTimeout(quietTimer);
     const waiting = entry.progress >= 100 ? pendingFiles.filter((e) => e.status === "preparing").length : 0;
     quietTimer = setTimeout(() => {
+      timedOut = true;
       if (entry.tries < UPLOAD_TRIES && !entry.cancelled) retrying = true;
       xhr.abort();
       failed("The connection to the printing website stopped. Check the Wi-Fi and try again.");
@@ -577,6 +582,9 @@ function uploadEntry(entry) {
       entry.error = data.error || "It couldn't be prepared for printing.";
     }
     renderPrintModal();
+  };
+  xhr.onabort = () => {
+    if (!timedOut) failed("Sending this file was stopped. Try again.");
   };
   xhr.onerror = () => failed("It didn't reach the printing website. Check the Wi-Fi and try again.");
   watchForQuiet();
@@ -698,10 +706,7 @@ function renderFileList() {
       remove.onclick = (event) => {
         event.stopPropagation();
         const [gone] = pendingFiles.splice(index, 1);
-        const rest = pendingFiles;
-        pendingFiles = [gone];
-        discardPending();
-        pendingFiles = rest;
+        discardEntry(gone);
         if (!pendingFiles.length) { closePrintModal(); return; }
         if (index < activeIndex) activeIndex--;
         else activeIndex = Math.min(activeIndex, pendingFiles.length - 1);
@@ -1370,7 +1375,7 @@ const BRANDS = [
   [/ricoh/i, "Ricoh", "#a3123a"],
   [/kyocera|ecosys/i, "Kyocera", "#7a1f5c"],
   [/konica|bizhub/i, "Konica Minolta", "#00539b"],
-  [/lexmark/i, "Lexmark", "#2c8a3e"],
+  [/lexmark/i, "Lexmark", "#217a32"],
   [/\boki|okidata|microline/i, "OKI", "#b0480f"],
   [/pantum/i, "Pantum", "#2b6f6a"],
   [/panasonic/i, "Panasonic", "#1d3f8f"],
@@ -1671,7 +1676,7 @@ function renderPrinterProblems() {
   const box = $("printerProblems");
   if (!box) return;
   const bad = printers.filter((p) => p.online && p.problem);
-  const noneWorking = !!itContact && printers.length > 0 && printers.every((p) => p.broken);
+  const noneWorking = printers.length > 0 && printers.every((p) => p.broken);
   box.hidden = !bad.length && !noneWorking;
   box.innerHTML = (noneWorking ? '<div class="printer-problem-row"><strong>No printer is working right now.</strong></div>' : "") + bad.map((p) =>
     '<div class="printer-problem-row"><strong>' + escapeHtml(p.label || p.name) + ":</strong> " + escapeHtml(p.problem) + "</div>"
@@ -1959,6 +1964,7 @@ async function sendPrints(plan) {
 
   const label = myName() || "Someone";
   const failed = [];
+  const partialNotes = [];
   let sent = 0;
   const flipNotes = new Map();
   const drawFlipNotes = () => {
@@ -2008,11 +2014,25 @@ async function sendPrints(plan) {
           drawFlipNotes();
         });
         if (end.state !== "continued") {
-          throw new Error(end.state === "stopped" ? "Only the front sides were printed."
-            : end.state === "expired" ? "Nobody pressed Continue within an hour, so only the front sides were printed."
+          if (job.last) {
+            entry.inBucket = false;
+            entry.uploadId = null;
+          }
+          if (end.state === "stopped") {
+            partialNotes.push(name + ": Only the front sides were printed.");
+            entry.printed = true;
+            sent += 1;
+            return;
+          }
+          const why = end.state === "expired" ? "Nobody pressed Continue within an hour, so only the front sides were printed."
             : end.state === "lost" ? "The printing website restarted or couldn't be reached, so check whether the back sides printed."
             : end.state === "slow" ? "The front sides haven't printed after 15 minutes. If they do, the box to turn the paper over will still appear."
-            : "The front sides " + (end.frontStatus === "cancelled" ? "were cancelled" : "didn't print") + ", so the backs weren't sent.");
+            : "The front sides " + (end.frontStatus === "cancelled" ? "were cancelled" : "didn't print") + ", so the backs weren't sent.";
+          if (job.last) {
+            entry.status = "error";
+            entry.error = why;
+          }
+          throw new Error(why);
         }
       }
       entry.printed = true;
@@ -2034,6 +2054,7 @@ async function sendPrints(plan) {
   if (failed.length && !sent) {
     box.className = "modal-message error";
     box.textContent = failed.join(" / ");
+    renderPrintModal();
     refreshPrintersNow(); // it may be a printer that has just been marked out of order
     return;
   }
@@ -2041,9 +2062,9 @@ async function sendPrints(plan) {
   closePrintModal();
   await loadQueue().catch(() => {});
 
-  const problems = failed.concat(skipped);
+  const problems = partialNotes.concat(failed, skipped);
   if (problems.length) {
-    setPageMessage("Sent " + sent + ", but some didn't go: " + problems.join(" / "), "warn");
+    setPageMessage((partialNotes.length === sent && !failed.length && !skipped.length ? "" : "Sent " + sent + ", with a note: ") + problems.join(" / "), "warn");
   } else {
     const only = jobs[0].printer;
     setPageMessage(
@@ -2639,8 +2660,16 @@ function escapeHtml(value) {
   const behind = [document.querySelector("header"), document.querySelector("main"), $("langPick"), $("alertBanners"), $("printerProblems")].filter(Boolean);
   const openers = new Map();
   const sync = () => {
-    const anyOpen = overlays.some((o) => !o.hidden);
+    const visible = overlays.filter((o) => !o.hidden);
+    let topOverlay = null;
+    let topZ = -1;
+    for (const o of visible) {
+      const z = Number(getComputedStyle(o).zIndex) || 0;
+      if (z >= topZ) { topZ = z; topOverlay = o; }
+    }
+    const anyOpen = visible.length > 0;
     for (const el of behind) el.inert = anyOpen;
+    for (const o of overlays) o.inert = anyOpen && o !== topOverlay;
   };
   for (const overlay of overlays) {
     new MutationObserver(() => {

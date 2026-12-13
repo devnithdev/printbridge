@@ -33,7 +33,7 @@ const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.31";
+const VERSION = "4.2.32";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -293,6 +293,10 @@ app.post(
   "/api/uploads/printout",
   express.raw({ type: () => true, limit: MAX_UPLOAD_MB * 1024 * 1024 }),
   (req, res) => {
+    if (held.count() >= held.MAX_HELD) {
+      res.status(429).json({ error: "Too many files are waiting to be printed. Try again in a few minutes." });
+      return;
+    }
     const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     if (body.length < 8 || body.slice(0, 5).toString("latin1") !== "%PDF-") {
       res.status(400).json({ error: "That printout didn't arrive as a PDF." });
@@ -309,7 +313,7 @@ app.post(
 
 app.get("/api/uploads/:id", (req, res) => {
   const entry = held.get(req.params.id);
-  if (!entry) {
+  if (!entry || (entry.bucketOf && entry.bucketOf !== req.deviceId)) {
     res.status(404).json({ error: "That printout has expired. Print it again." });
     return;
   }
@@ -318,7 +322,7 @@ app.get("/api/uploads/:id", (req, res) => {
 
 app.get("/api/uploads/:id/file", (req, res) => {
   const entry = held.get(req.params.id);
-  if (!entry) {
+  if (!entry || (entry.bucketOf && entry.bucketOf !== req.deviceId)) {
     res.status(404).send("Not found.");
     return;
   }

@@ -51,7 +51,7 @@ const standbyKeeper = process.env.OP_STANDBY_DIR ? standbyCopy.keeper({
 }) : null;
 const STATUS_FILE = path.join(SETTINGS_DIR, "status.json");
 const DOWNLOAD_DIR = path.join(SETTINGS_DIR, "downloads");
-const VERSION = "4.2.31";
+const VERSION = "4.2.32";
 
 fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
 // Files left by a run that was stopped mid-job (power cut, update): never left lying around.
@@ -389,7 +389,7 @@ ${require("./lib/theme").CSS}
       <input id="name" type="text" value="${escapeHtml(defaultAgentName)}" required>
       <div class="hint">So people know which printer is which.</div>
 
-      <div id="msg" class="msg"></div>
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
 
       <button id="submitBtn" type="submit">Connect</button>
     </form>

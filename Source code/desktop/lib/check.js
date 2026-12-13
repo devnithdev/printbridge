@@ -480,7 +480,7 @@ h3 { font-size:14px; margin:18px 0 6px; }
 <p class="verdict ${problems ? "bad" : "good"}">${problems ? (problems === 1 ? "One thing needs attention" : problems + " things need attention") : "Everything is working"}</p>
 ${problems ? help : ""}
 <ul class="checks">
-${rows.map((r) => `<li class="${r.ok === true ? "ok" : r.ok === false ? "bad" : "wait"}"><span class="i">${icon(r.ok)}</span><div><div class="t">${r.title}</div>${r.detail ? `<div class="d">${r.detail}</div>` : ""}</div></li>`).join("\n")}
+${rows.map((r) => `<li class="${r.ok === true ? "ok" : r.ok === false ? "bad" : "wait"}"><span class="i" aria-hidden="true">${icon(r.ok)}</span><div><div class="t">${r.title}</div>${r.detail ? `<div class="d">${r.detail}</div>` : ""}</div></li>`).join("\n")}
 </ul>
 ${problems ? "" : help}
 <details><summary>Details for whoever looks after this</summary>
@@ -494,8 +494,9 @@ ${logs}
 async function runCheck(options) {
   const report = await gather(!(options && options.noStart));
   const contact = await require("./outbox").findWebsite(false).then(itContact.refresh).catch(() => itContact.cached());
-  const file = path.join(os.tmpdir(), "printbridge-check.html");
-  fs.writeFileSync(file, page(report, contact));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pbcheck-"));
+  const file = path.join(dir, "check.html");
+  fs.writeFileSync(file, page(report, contact), { flag: "wx" });
   if (!(options && options.noOpen)) openInBrowser(file);
   return { file, report };
 }

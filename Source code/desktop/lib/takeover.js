@@ -45,6 +45,9 @@ async function findMain(copy) {
 // If anything fails, everything is put back as it was.
 async function apply(copy, now = Date.now()) {
   const settings = P.readSettings();
+  const recordPath = path.join(P.DATA_DIR, "install-record.json");
+  const hadRecord = fs.existsSync(recordPath);
+  const oldRecord = hadRecord ? fs.readFileSync(recordPath, "utf8") : null;
   const aside = path.join(P.WEBSITE_DIR, "before-takeover-" + now);
   const moved = [];
   const written = [];
@@ -71,6 +74,9 @@ async function apply(copy, now = Date.now()) {
     // Only what was written here: a file that couldn't be moved is still the old one.
     for (const name of written) durable.removeJson(website(name));
     for (const file of moved) fs.renameSync(path.join(aside, file), website(file));
+    try { fs.rmdirSync(aside); } catch (e) { /* leave non-empty backup intact */ }
+    if (hadRecord) { try { fs.writeFileSync(recordPath, oldRecord); } catch (e) { /* fine */ } }
+    else { try { fs.unlinkSync(recordPath); } catch (e) { /* fine */ } }
     P.writeSettings(settings);
     throw err;
   }

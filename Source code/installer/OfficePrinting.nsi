@@ -51,7 +51,7 @@ SetCompressorDictSize 64
 !define TAGLINE "Print from any phone or computer to any printer in the office."
 !define COMPANY "Devnith AE"
 !define CREDIT "by @devnithdev"
-!define VERSION "4.2.31"
+!define VERSION "4.2.32"
 !define EXE "OfficePrinting.exe"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficePrinting"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
@@ -111,6 +111,7 @@ Var hTakeList
 Var Update         ; 1 = an automatic update (/UPDATE=1): change nothing but the program
 Var FixAddr        ; 1 = give this computer a fixed network address (main computer)
 Var FixAddress     ; that address (empty = let the program pick a free one)
+Var FixFailed      ; 1 = applying the fixed network address failed
 Var NetChecked     ; 1 = the network has been looked at (once, when the page is first shown)
 Var NetFound
 Var NetWifi
@@ -1008,6 +1009,10 @@ Function AddressPageLeave
   ${NSD_GetState} $hFix $0
   ${NSD_GetText} $hFixAddr $FixAddress
   ${If} $0 == ${BST_CHECKED}
+    ${If} $FixAddress == ""
+      MessageBox MB_OK|MB_ICONEXCLAMATION "Type a fixed network address, or untick the box." /SD IDOK
+      Abort
+    ${EndIf}
     StrCpy $FixAddr "1"
   ${Else}
     StrCpy $FixAddr "0"
@@ -1311,11 +1316,15 @@ Section "${BRAND}" SecMain
   ; "Keep this computer's address the same" (main computer; never in an
   ; automatic update, which changes nothing). Done before anything starts,
   ; so the printing page comes up on the new address.
+  StrCpy $FixFailed "0"
   ${If} $Role == "main"
   ${AndIf} $Update != "1"
     ${If} $FixAddr == "1"
       DetailPrint "Giving this computer a fixed network address (this can take half a minute)..."
       !insertmacro OP 'fix-address on "$FixAddress"'
+      ${If} $0 != "0"
+        StrCpy $FixFailed "1"
+      ${EndIf}
     ${ElseIf} $NetOurs == "1"
       DetailPrint "Letting the router choose this computer's address again..."
       !insertmacro OP 'fix-address off'
@@ -1667,6 +1676,9 @@ Function MakeFinishText
     ${If} $WantLO == "1"
     ${AndIf} $4 != "1"
       StrCpy $FinishText "$FinishText$\r$\n$\r$\nLibreOffice couldn't be downloaded, so Word, Excel and PowerPoint files and photos won't print yet (PDFs will). Run Setup again later to try once more."
+    ${EndIf}
+    ${If} $FixFailed == "1"
+      StrCpy $FinishText "$FinishText$\r$\n$\r$\nSetting the fixed network address didn't work, so this computer kept its automatic address. Run Setup again or ask whoever looks after your network."
     ${EndIf}
     StrCpy $FinishLink "Open the sign for the wall, to print it"
   ${Else}

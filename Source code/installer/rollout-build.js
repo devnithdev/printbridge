@@ -327,7 +327,7 @@ c.push(
   ...table2(["Part", "Where"], [
     ["The drop page", "https://printbridge.adeesharajarathne.workers.dev (a Cloudflare Worker named **printbridge**, with a KV store named **printbridge** bound as `PB`)."],
     ["Pairing code", "Joins the drop page to the main computer. It was given to you in chat when the drop page was made. Keep it like a password."],
-    ["Lock code", "Locks the remote printing settings on Printers & setup. It is the same as the pairing code you were given."],
+    ["Lock code", "Locks the remote printing settings on Printers & setup so only someone at the main computer with the lock code can change people or settings."],
   ], 2600),
   H2("Turning it on (once, not done yet)"),
   ...steps([

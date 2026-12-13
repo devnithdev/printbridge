@@ -28,6 +28,9 @@ In the Start menu, under "PrintBridge":
   Update PrintBridge now
                         looks for a new version now (it installs by
                          itself; otherwise that happens within about an hour)
+  Make this the main computer
+                        switches a standby (or printer) computer to run the
+                         printing page if the main computer is replaced
   Read me               this file
 
 There is also a "PrintBridge" shortcut on the desktop, which opens the

@@ -101,7 +101,7 @@ input[type=text], input[type=tel], input[type=email] { width:100%; padding:9px 1
 input[type=text]:focus, input[type=tel]:focus, input[type=email]:focus { outline:2px solid var(--brand-text); outline-offset:1px; border-color:var(--brand-text); }
 input::placeholder { color:var(--soft); opacity:1; }
 .hint { color:var(--soft); font-size:13px; margin-top:6px; }
-.actions { display:flex; justify-content:space-between; align-items:center; margin-top:24px; }
+.actions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:24px; }
 button, .btn { background:var(--brand); color:#fff; border:none; border-radius:8px; padding:11px 20px; font-size:15px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
 button:hover, .btn:hover { background:var(--brand-dark); }
 button.secondary { background:transparent; color:var(--brand-text); padding:11px 8px; }
@@ -142,10 +142,10 @@ function rolePage(state) {
     </label>
   </fieldset>
 
-  <label class="field" id="nameLabel">Name for this computer (people see it next to its printers, e.g. "Front desk")</label>
+  <label class="field" id="nameLabel" for="nameField">Name for this computer (people see it next to its printers, e.g. "Front desk")</label>
   <input type="text" name="name" id="nameField" maxlength="60" value="${esc(state.name)}">
 
-  <label class="field" id="serverLabel">Main computer's address (only if it isn't found by itself - it's on the wall sign)</label>
+  <label class="field" id="serverLabel" for="serverField">Main computer's address (only if it isn't found by itself - it's on the wall sign)</label>
   <input type="text" name="server" id="serverField" maxlength="200" value="${esc(state.server)}">
   <p class="hint" id="foundNote">${foundNote}</p>
   <div id="findRow"><button type="submit" name="action" value="find" class="secondary">Look for it automatically</button></div>
@@ -374,13 +374,13 @@ async function install(state) {
 
 function progressPage(offer) {
   return layout("Setting up", `
-<p class="sub" id="msg">Starting...</p>
+<p class="sub" id="msg" aria-live="polite">Starting...</p>
 <div class="track"><div class="fill" id="fill"></div></div>
 <p class="pct" id="pct">0%</p>
 <ul class="steps" id="steps"></ul>
 <div id="result"></div>
 <div id="choice"></div>
-<p class="hint" id="hint">This page updates by itself. Please keep it open until it says "All set".</p>
+<p class="hint" id="hint" aria-live="polite">This page updates by itself. Please keep it open until it says "All set".</p>
 <style>
 .track { height:14px; background:var(--line); border-radius:8px; overflow:hidden; margin:6px 0 4px; }
 .fill { height:100%; width:0; background:var(--brand); border-radius:8px; transition:width .5s ease; }
@@ -697,7 +697,7 @@ async function runInstallFlow(options) {
     console.log("The setup wizard's install failed after the time limit.");
   }
   console.log("The setup wizard wasn't finished in time; using the recommended settings instead.");
-  server.close();
+  try { server.close(); if (server.closeAllConnections) server.closeAllConnections(); } catch (err) { /* going anyway */ }
   await applyCurrentSettings();
   return { start: true };
 }

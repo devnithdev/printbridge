@@ -27,7 +27,8 @@
       text-align: center;
     }
     .poster h2 {
-      font-size: 46px;
+      font-size: clamp(28px, 6vw, 46px);
+      overflow-wrap: anywhere;
       margin: 0 0 6px;
       letter-spacing: -0.03em;
       line-height: 1.08;
@@ -98,6 +99,12 @@
     @media print {
       @page { size: A4; margin: 10mm; }
       .labels { margin: 0 auto; }
+    }
+    @media screen and (max-width: 720px) {
+      .labels { zoom: .72; }
+    }
+    @media screen and (max-width: 540px) {
+      .labels { zoom: .56; }
     }
     @media screen and (max-width: 480px) {
       .labels { zoom: .5; }

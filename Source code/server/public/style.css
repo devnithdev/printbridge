@@ -20,7 +20,7 @@
   /* surfaces and edges that used to be fixed colours */
   --field: #ffffff;          /* boxes you type in, buttons on a plain background */
   --field-ink: #1f2933;
-  --placeholder: #8a94a3;
+  --placeholder: #5f6b7d;
   --hover: #fbfcff;
   --dash: #c8d2e0;
   --pick-hover: #b9c6da;
@@ -358,7 +358,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .printer-option.is-colour, .printer-option.is-colour:hover, .printer-option.is-colour.selected {
   background: linear-gradient(120deg, rgba(8,145,178,.10), rgba(192,38,211,.09) 50%, rgba(202,138,4,.12)), var(--field);
 }
-.printer-option.is-mono, .printer-option.is-mono:hover, .printer-option.is-mono.selected { background: #e4e7eb; }
+.printer-option.is-mono, .printer-option.is-mono:hover, .printer-option.is-mono.selected { background: #eef1f5; }
+.printer-option.is-mono .pmeta { color: #4e596a; }
 :root[data-theme="dark"] .printer-option.is-colour,
 :root[data-theme="dark"] .printer-option.is-colour:hover,
 :root[data-theme="dark"] .printer-option.is-colour.selected {
@@ -367,6 +368,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 :root[data-theme="dark"] .printer-option.is-mono,
 :root[data-theme="dark"] .printer-option.is-mono:hover,
 :root[data-theme="dark"] .printer-option.is-mono.selected { background: #070a10; }
+:root[data-theme="dark"] .printer-option.is-mono .pmeta { color: var(--muted); }
 .printer-option.is-colour.selected, .printer-option.is-mono.selected { box-shadow: 0 0 0 2.5px var(--accent); }
 :root[data-theme="dark"] .chip.mono { background: #3f3f46; }
 .ptype {
@@ -384,7 +386,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 :root[data-theme="dark"] .printer-option.kind-inkjet .chip.kind { color: #2dd4bf; }
 :root[data-theme="dark"] .printer-option.kind-thermal .chip.kind { color: #a8a29e; }
 :root[data-theme="dark"] .printer-option.kind-dotmatrix .chip.kind { color: #fff; }
-.chip.colour { color: #fff; background: linear-gradient(90deg, #0891b2, #c026d3 50%, #ca8a04); }
+.chip.colour { color: #fff; background: linear-gradient(90deg, #0e7490, #a21caf 50%, #a16207); }
 .chip.mono { color: #fff; background: #27272a; }
 .other-printer {
   margin-top: 12px; padding: 11px 12px; border-radius: 10px;
@@ -594,7 +596,6 @@ tr.mine { background: var(--accent-soft); }
 }
 .settings-pane { padding: 16px 20px 20px; overflow-y: auto; min-height: 0; }
 
-.file-chip[role=button] { cursor: pointer; }
 .file-chip.active { border-color: var(--accent); background: var(--accent-soft); }
 .file-chip.failed .fsize { color: var(--bad); }
 
@@ -750,11 +751,11 @@ button.linklike:hover { background: none; color: var(--accent-text); filter: bri
 .credit {
   text-align: center;
   font-size: 12px;
-  color: var(--muted);
-  opacity: 0.8;
+  color: #596375;
   margin: 0;
   padding: 0 0 14px;
 }
+:root[data-theme="dark"] .credit { color: var(--muted); }
 
 /* --- phones ---------------------------------------------------------------- */
 

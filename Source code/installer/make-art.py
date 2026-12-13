@@ -4,7 +4,10 @@
 # The colours below are the ones in desktop/lib/brand.js - keep the two in
 # step, and re-run this whenever they change. (Both files are written into
 # this folder, where OfficePrinting.nsi picks them up.)
+import os
 from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 BRAND = {
     "name": "PrintBridge",
@@ -17,8 +20,24 @@ BRAND = {
     "credit": "by @devnithdev",
 }
 
-BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+def pick_font(candidates):
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    return candidates[0]
+
+BOLD = pick_font([
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "C:/Windows/Fonts/segoeuib.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+])
+REG = pick_font([
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "C:/Windows/Fonts/segoeui.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+])
 
 
 def printer(d, box, body, paper, line):
@@ -101,12 +120,12 @@ def side():
     cw = d.textlength(BRAND["credit"], font=cr_font)
     cup_h = 20
     # the maker's logo (the cup with sunglasses), scaled down to fit
-    small = Image.open("devnith-logo.png").convert("RGBA").resize((cup_h, cup_h), Image.LANCZOS)
+    small = Image.open(os.path.join(HERE, "devnith-logo.png")).convert("RGBA").resize((cup_h, cup_h), Image.LANCZOS)
     total = cup_h + 5 + cw
     x = int((W - total) / 2)
     im.paste(small, (x, H - 33), small)
     d.text((x + cup_h + 5, H - 30), BRAND["credit"], font=cr_font, fill=BRAND["white"])
-    im.save("side.bmp")
+    im.save(os.path.join(HERE, "side.bmp"))
     return im
 
 
@@ -116,11 +135,11 @@ def icon():
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([8, 8, S - 8, S - 8], radius=52, fill=BRAND["primary"] + (255,))
     printer(d, (44, 40, S - 44, S - 40), BRAND["white"] + (255,), BRAND["primary"] + (255,), BRAND["accent"] + (255,))
-    im.save("office-printing.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    im.save(os.path.join(HERE, "office-printing.ico"), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     return im
 
 
 if __name__ == "__main__":
-    side().save("side-preview.png")
-    icon().save("icon-preview.png")
+    side().save(os.path.join(HERE, "side-preview.png"))
+    icon().save(os.path.join(HERE, "icon-preview.png"))
     print("side.bmp and office-printing.ico written (with side-preview.png / icon-preview.png to look at)")

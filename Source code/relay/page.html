@@ -15,7 +15,7 @@
     --bg: #f5f7fa; --card: #ffffff; --ink: #1f2933; --soft: #5b6775; --line: #e3e8ee;
     --field: #ffffff; --brand-text: #1E6FBF; --halo: rgba(30,111,191,.10);
     --ok: #15803d; --bad: #b91c1c; --warn-bg: #fff7ed; --warn: #7c3a06;
-    --gold: #8f7036; --serif: 'Cormorant Garamond', Georgia, serif;
+    --gold: #7a5f2e; --serif: 'Cormorant Garamond', Georgia, serif;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
@@ -62,7 +62,8 @@
   .brand .mug { font-size: 26px; line-height: 1; }
   h1 { font-size: 22px; margin: 0; }
   .sub { color: var(--soft); margin: 4px 0 22px; font-size: 15px; }
-  label.f { display: block; font-weight: 600; font-size: 14px; margin: 16px 0 6px; }
+  .f { display: block; font-weight: 600; font-size: 14px; margin: 16px 0 6px; }
+  label.f { margin: 16px 0 6px; }
   input[type=text], input[type=number], select {
     width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--field); color: var(--ink); font: inherit;
@@ -140,9 +141,9 @@
       </div>
       <label class="f" for="printer">Printer</label>
       <select id="printer" required></select>
-      <label class="f" for="file">File</label>
+      <span class="f" id="fileLabel">File</span>
       <label class="drop" id="drop">
-        <input type="file" id="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,.png,.jpg,.jpeg,.gif,.bmp,.tif,.tiff,.webp">
+        <input type="file" id="file" aria-labelledby="fileLabel dropText" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,.png,.jpg,.jpeg,.gif,.bmp,.tif,.tiff,.webp">
         <span id="dropText">Choose a file, or drop it here<br><small>PDF, Word, Excel, PowerPoint, text or a picture, up to 20 MB</small></span>
       </label>
       <div class="row">

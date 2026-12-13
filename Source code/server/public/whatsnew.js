@@ -4,6 +4,35 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.32": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "Sharper text contrast across printer cards, placeholders and colour badges in light mode, plus clean sizing for Tamil and Sinhala wall signs on tablets.",
+        "Better reliability when printing both sides by hand, uploading files, or keeping files in your bucket.",
+        "Updated setup guides, Mac and Windows installer checks, and website FAQ.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "Light mode හි මුද්‍රණ යන්ත්‍ර කාඩ්පත් සහ ලේබල් වඩාත් පැහැදිලිව පෙනෙන අතර, ටැබ්ලට් තිරවල සිංහල සහ දෙමළ බිත්ති පෝස්ටර් නිවැරදිව ගැළපේ.",
+        "අතින් දෙපැත්ත මුද්‍රණය, ගොනු යැවීම සහ Bucket හි ආරක්ෂාව තවත් වැඩිදියුණු කර ඇත.",
+        "Setup මාර්ගෝපදේශ, Windows/Mac ස්ථාපන පරීක්ෂා සහ වෙබ් අඩවියේ FAQ යාවත්කාලීන කර ඇත.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "Light mode-இல் அச்சுப்பொறி அட்டைகள் மற்றும் வண்ணக் குறியீடுகள் தெளிவாகத் தெரியும்; டேப்லெட் திரைகளில் தமிழ் மற்றும் சிங்கள சுவர் அறிவிப்புகள் சரியாகப் பொருந்தும்.",
+        "கையால் இருபக்க அச்சிடுதல், கோப்பு பதிவேற்றம் மற்றும் Bucket பாதுகாப்பு மேம்படுத்தப்பட்டுள்ளன.",
+        "அமைவு வழிகாட்டிகள், Windows/Mac நிறுவிச் சரிபார்ப்புகள் மற்றும் இணையதள FAQ புதுப்பிக்கப்பட்டுள்ளன.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.31": {
     en: {
       title: "What's new in PrintBridge",

@@ -45,10 +45,12 @@ const answer = (x) => { x.status = 200; x.responseText = JSON.stringify({ upload
   ok(e.status === "error" && /Wi-Fi/.test(e.error), "then shows an error the person can act on");
   ok(timers.size === 0, "and stops trying");
 }
-{ // network error
+{ // network error or unexpected abort
   const { box, sent } = setup(); const e = entry("a.pdf");
   box.uploadEntry(e); sent[0].onerror(); sent[0].onloadend();
   ok(sent.length === 2, "a network error sends the file again too");
+  sent[1].onabort(); sent[1].onloadend();
+  ok(sent.length === 3, "an unexpected abort retries rather than leaving the file stuck");
 }
 { // Word files take a long time on the website and must not be cut off
   const { box, sent, quiet } = setup(); const e = entry("a.docx");
