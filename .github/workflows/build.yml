@@ -67,6 +67,7 @@ jobs:
           node t27-standby.js
           node t28-turn-over.js
           node t29-many-printers.js
+          node t30-staple.js
 
   windows:
     name: Windows installer

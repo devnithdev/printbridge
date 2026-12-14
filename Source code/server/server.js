@@ -26,6 +26,7 @@ const device = require("./lib/device");
 const agents = require("./lib/agents");
 const jobs = require("./lib/jobs");
 const convert = require("./lib/convert");
+const { addStapleSpace } = require("./lib/staple");
 const help = require("./lib/help");
 const itContact = require("./public/itcontact");
 const standby = require("./lib/standby");
@@ -33,7 +34,7 @@ const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.32";
+const VERSION = "4.2.33";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -416,36 +417,65 @@ app.post("/api/print", upload.single("file"), handleAsync(async (req, res) => {
   }
 
   // Anything that is not already a PDF is converted here on the server.
+  let readyPath = "";
+  if (!fromHeld) {
+    try {
+      readyPath = await readyToPrint(req.file);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+  }
+
+  // Worked out before the held file is taken, so a PDF that can't be changed stays held.
+  let stapled = null;
+  if (options.staple) {
+    try {
+      stapled = await addStapleSpace(fs.readFileSync(fromHeld ? fromHeld.storedPath : readyPath),
+        { pageRanges: options.pageRanges, sides: options.sides, backPages });
+    } catch (err) {
+      console.log("Couldn't add the staple space: " + err.message);
+      if (readyPath) fs.unlink(readyPath, () => {});
+      res.status(400).json({ error: "A staple space can't be added to this file (it may be locked with a password). Untick it and print again." });
+      return;
+    }
+    if (fromHeld && held.get(fromHeld.id) !== fromHeld) {
+      res.status(400).json({ error: "That file has expired. Choose it again." });
+      return;
+    }
+  }
+
   let storedPath;
   let originalName;
   let backsPath = "";
-  if (fromHeld && (backPages || String(req.body.keepHeld) === "true")) {
+  const keepHeld = String(req.body.keepHeld) === "true";
+  // This job's copy: the file as it is, or with the staple space.
+  const copyHeld = (to) => (stapled ? fs.writeFileSync(to, stapled) : fs.copyFileSync(fromHeld.storedPath, to));
+  if (fromHeld && (backPages || keepHeld || stapled)) {
     // The fronts print now, the backs later - so this job gets its own copy and
     // the file stays held. (keepHeld: pages loaded before 4.2.25 send the backs themselves.)
     storedPath = path.join(UPLOAD_DIR, newId("f") + ".pdf");
-    fs.copyFileSync(fromHeld.storedPath, storedPath);
+    copyHeld(storedPath);
     if (backPages) {
       backsPath = path.join(UPLOAD_DIR, newId("f") + ".pdf");
       try {
-        fs.copyFileSync(fromHeld.storedPath, backsPath);
+        copyHeld(backsPath);
       } catch (err) {
         try { fs.unlinkSync(storedPath); } catch (e) {}
         throw err;
       }
     }
     originalName = fromHeld.originalName;
+    // Printed with the staple space and not wanted again: gone only now its copy is written.
+    if (!backPages && !keepHeld) held.discard(fromHeld.id);
   } else if (fromHeld) {
     held.take(fromHeld.id);
     storedPath = fromHeld.storedPath;
     originalName = fromHeld.originalName;
   } else {
-    try {
-      storedPath = await readyToPrint(req.file);
-    } catch (err) {
-      res.status(400).json({ error: err.message });
-      return;
-    }
+    storedPath = readyPath;
     originalName = req.file.originalname;
+    if (stapled) fs.writeFileSync(storedPath, stapled);
   }
 
   // If the chosen printer is offline and failover was allowed, pick a

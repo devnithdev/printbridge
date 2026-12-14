@@ -1,6 +1,6 @@
 {
   "name": "print-platform-server",
-  "version": "4.2.32",
+  "version": "4.2.33",
   "private": true,
   "description": "PrintBridge web server",
   "author": "Devnith AE",
@@ -11,6 +11,7 @@
   "dependencies": {
     "express": "^4.21.2",
     "multer": "^2.0.2",
+    "pdf-lib": "^1.17.1",
     "ws": "^8.18.3"
   }
 }

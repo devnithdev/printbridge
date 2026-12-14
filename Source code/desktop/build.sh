@@ -34,8 +34,8 @@ for arg in "$@"; do
 done
 
 for pkgdir in "$ROOT/server" "$ROOT/agent"; do
-  if [ ! -d "$pkgdir/node_modules" ]; then
-    echo "Installing dependencies in $pkgdir (first time only)..."
+  if ! (cd "$pkgdir" && npm ls --omit=dev >/dev/null 2>&1); then # also after a new dependency
+    echo "Installing dependencies in $pkgdir..."
     (cd "$pkgdir" && npm install --omit=dev)
   fi
 done

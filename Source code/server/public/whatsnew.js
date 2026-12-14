@@ -4,6 +4,32 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.33": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "New staple space: tick it on the print screen to keep the corner clear for a staple or clip.",
+        "It works when the job is more than one sheet, and the preview shows how the pages will sit.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "අලුත් staple ඉඩ: stapler කටුවකට හෝ clip එකකට කොන හිස්ව තැබීමට මුද්‍රණ තිරයේ එය සලකුණු කරන්න.",
+        "කොළ එකකට වඩා ඇති විට මෙය ක්‍රියා කරයි. පිටු පිහිටන ආකාරය preview එකේ පෙනේ.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "புதிய staple இடம்: stapler பின் அல்லது clip-க்காக மூலையைக் காலியாக விட, அச்சுத் திரையில் அதைத் தேர்வு செய்யவும்.",
+        "ஒன்றுக்கும் மேற்பட்ட தாள்கள் உள்ளபோது இது செயல்படும். பக்கங்கள் எப்படி அமையும் என்பதை preview காட்டும்.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.32": {
     en: {
       title: "What's new in PrintBridge",

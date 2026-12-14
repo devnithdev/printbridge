@@ -95,6 +95,7 @@ function cleanOptions(raw) {
     copies,
     orientation: ORIENTATIONS.has(input.orientation) ? input.orientation : "auto",
     scaling: SCALINGS.has(input.scaling) ? input.scaling : "fit",
+    staple: input.staple === true,
     // Only allow things like 1, 2-5, 1,3,7-9
     pageRanges: /^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$/.test(pageRanges)
       ? pageRanges

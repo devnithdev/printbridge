@@ -396,6 +396,7 @@ function defaultEntryOptions() {
     sides: "one-sided",
     orientation: "auto",
     scaling: "fit",
+    staple: false,
   };
 }
 
@@ -863,11 +864,27 @@ function renderPreview() {
   if (all) all.onclick = () => { entry.chosen.clear(); entry.rangesBad = false; renderPrintModal(); };
 }
 
+// The staple space on page n, the way the main computer cuts it (lib/staple.js):
+// how much the page shrinks, and which corner it moves towards. null: none.
+function stapleShift(entry, n, pageW, pageH) {
+  const opts = entryLayout(entry);
+  if (!entry || !opts.staple) return null;
+  const pages = entry.chosen.size
+    ? [...entry.chosen].sort((a, b) => a - b)
+    : Array.from({ length: entry.pageCount }, (_, i) => i + 1);
+  const i = pages.indexOf(n);
+  const two = opts.sides !== "one-sided";
+  if (i < 0 || pages.length <= (two ? 2 : 1)) return null; // not printed, or one sheet
+  const back = two && i % 2 === 1;
+  const vertical = (opts.sides !== "two-sided-short-edge") === (pageH >= pageW); // the back turns over a side edge
+  return { k: Math.max(1 - 34 / Math.min(pageW, pageH), 0.5), right: !back || !vertical, bottom: !back || vertical };
+}
+
 // Where the page sits on the sheet of paper, as fractions of the paper, for
 // the chosen paper size, orientation and scaling. Mirrors what the printer
 // computer does (SumatraPDF / CUPS): "automatic" turns the paper to suit
 // the page; "fit" leaves a small margin, as printers can't print to the edge.
-function placeOnPaper(pageW, pageH) {
+function placeOnPaper(pageW, pageH, n) {
   const entry = activeEntry();
   const opts = entryLayout(entry);
   const paperName = opts.paper || ($("optPaper") ? $("optPaper").value : "") || "A4";
@@ -880,12 +897,21 @@ function placeOnPaper(pageW, pageH) {
   const scale = opts.scaling === "actual"
     ? 1
     : Math.min((paperW - 2 * margin) / pageW, (paperH - 2 * margin) / pageH);
-  const w = pageW * scale;
-  const h = pageH * scale;
+  let w = pageW * scale;
+  let h = pageH * scale;
+  let x = (paperW - w) / 2;
+  let y = (paperH - h) / 2;
+  const shift = stapleShift(entry, n, pageW, pageH);
+  if (shift) {
+    if (shift.right) x += w * (1 - shift.k);
+    if (shift.bottom) y += h * (1 - shift.k);
+    w *= shift.k;
+    h *= shift.k;
+  }
   return {
     ratio: paperW / paperH,
-    left: ((paperW - w) / 2) / paperW,
-    top: ((paperH - h) / 2) / paperH,
+    left: x / paperW,
+    top: y / paperH,
     width: w / paperW,
     height: h / paperH,
     clipped: w > paperW + 1 || h > paperH + 1,
@@ -906,7 +932,7 @@ function setPaperShape(el, ratio) {
 
 function makeThumb(entry, n) {
   const size = entry.pageSizes[n] || entry.pageSizes[1] || [595, 842];
-  const place = placeOnPaper(size[0], size[1]);
+  const place = placeOnPaper(size[0], size[1], n);
   const chosen = entry.chosen.has(n);
   const dimmed = entry.chosen.size && !chosen;
 
@@ -1086,6 +1112,7 @@ function onRangesTyped() {
 
 function renderSegments() {
   const opts = entryLayout(activeEntry());
+  $("optStaple").checked = !!opts.staple;
   for (const [id, key] of [["segOrientation", "orientation"], ["segScaling", "scaling"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       const on = button.dataset.value === opts[key];
@@ -1096,6 +1123,13 @@ function renderSegments() {
 }
 
 function setupSegments() {
+  $("optStaple").addEventListener("change", () => {
+    const entry = activeEntry();
+    if (entry) updateEntryOption(entry, "staple", $("optStaple").checked);
+    renderSettingsScope();
+    renderPreview();
+    if (viewPage) renderPageView();
+  });
   for (const [id, key] of [["segOrientation", "orientation"], ["segScaling", "scaling"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       button.addEventListener("click", () => {
@@ -1146,7 +1180,7 @@ function renderPageView() {
   if (!entry || !entry.pdf || !viewPage) return;
   $("pvTitle").textContent = "Page " + viewPage + " of " + entry.pageCount;
   const size = entry.pageSizes[viewPage] || entry.pageSizes[1] || [595, 842];
-  const place = placeOnPaper(size[0], size[1]);
+  const place = placeOnPaper(size[0], size[1], viewPage);
   const stage = $("pvStage");
   stage.innerHTML = "";
   const paper = document.createElement("div");
@@ -1616,7 +1650,7 @@ function renderOptions() {
       ["two-sided-short-edge", "Both sides (flip on short edge)"],
     ], opts.sides || "one-sided");
     sides.addEventListener("change", () => {
-      if (entry) { updateEntryOption(entry, "sides", sides.value); renderSettingsScope(); }
+      if (entry) { updateEntryOption(entry, "sides", sides.value); renderSettingsScope(); renderPreview(); }
     });
     box.appendChild(field("Sides", sides));
   } else if (ability.sides === "hand") {
@@ -1625,7 +1659,7 @@ function renderOptions() {
       [HAND_FLIP, "Both sides (you turn the paper over)"],
     ], opts.sides || "one-sided");
     sides.addEventListener("change", () => {
-      if (entry) { updateEntryOption(entry, "sides", sides.value); renderSettingsScope(); }
+      if (entry) { updateEntryOption(entry, "sides", sides.value); renderSettingsScope(); renderPreview(); }
     });
     box.appendChild(field("Sides", sides));
   }
@@ -1871,6 +1905,7 @@ async function submitPrint() {
         copies: o.copies,
         orientation: o.orientation,
         scaling: o.scaling,
+        staple: o.staple,
       },
       tryOtherPrinter: printersFor(job.entry).length > 1 ? "false" : (job.entry.tryOtherPrinter || "false"),
     };
