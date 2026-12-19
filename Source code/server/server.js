@@ -98,6 +98,12 @@ app.get("/api/hello", (req, res) => {
   });
 });
 
+// The source code of exactly this version, as the AGPL asks (section 13).
+// Running a changed version? Point this at your own source code.
+app.get("/source", (req, res) => {
+  res.redirect("https://github.com/devnithdev/printbridge/tree/v" + VERSION);
+});
+
 // Lets a printer computer recognise this website when it searches the
 // network for it (see the agent's find.js).
 app.get("/api/office-printing", (req, res) => {

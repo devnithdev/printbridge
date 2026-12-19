@@ -2,6 +2,7 @@
   "name": "office-printing",
   "version": "4.2.33",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "PrintBridge - one program for the website and printer sharing",
   "author": "Devnith AE",
   "bin": "desktop/main.js",

@@ -173,7 +173,7 @@ c.push(
   ], 3600),
   H2("Online"),
   ...table2(["Where", "What"], [
-    ["github.com/devnithdev/printbridge (public, MIT)", "The source code. Its Actions tab can also build the installers (\"Build installers\", or push a tag like `v4.3.0`)."],
+    ["github.com/devnithdev/printbridge (public, AGPL-3.0)", "The source code. Its Actions tab can also build the installers (\"Build installers\", or push a tag like `v4.3.0`)."],
     ["github.com/devnithdev/printbridge-updates (public)", "The installers and the signed `latest.json`. Every office computer checks its latest release. Its website is the download page: devnithdev.github.io/printbridge-updates"],
     ["youtu.be/Cx2plyjPf7w", "The 3-minute video guide, linked from the printing page and the download page."],
     ["youtu.be/sP1R5dWC5Hw, youtu.be/5sw9WdwODrY", "The same guide in Sinhala and in Tamil; the pages play these when that language is picked."],

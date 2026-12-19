@@ -2,6 +2,7 @@
   "name": "print-platform-server",
   "version": "4.2.33",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "PrintBridge web server",
   "author": "Devnith AE",
   "main": "server.js",

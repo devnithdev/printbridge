@@ -68,6 +68,7 @@ jobs:
           node t28-turn-over.js
           node t29-many-printers.js
           node t30-staple.js
+          node t31-source-link.js
 
   windows:
     name: Windows installer

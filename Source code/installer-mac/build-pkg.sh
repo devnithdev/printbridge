@@ -63,6 +63,8 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 PAYLOAD="$STAGE/payload/Library/Application Support/PrintBridge"
 mkdir -p "$PAYLOAD"
+cp "$ROOT/../LICENSE" "$PAYLOAD/LICENSE.txt"
+cp "$ROOT/../NOTICE.md" "$PAYLOAD/NOTICE.txt"
 # Both go in; postinstall keeps the one that fits this Mac, as "PrintBridge".
 for a in $ARCHS; do
   cp "$ROOT/desktop/dist/PrintBridge-$a" "$PAYLOAD/PrintBridge-$a"

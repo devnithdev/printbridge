@@ -12,7 +12,7 @@
 ; Build (on Linux):  makensis -V2 OfficePrinting.nsi
 ; Needs, next to this file:  ..\desktop\dist\OfficePrinting.exe,
 ;   ..\agent\tools\SumatraPDF.exe, SumatraPDF-LICENCE.txt,
-;   office-printing.ico, side.bmp, README.txt
+;   ..\..\LICENSE, ..\..\NOTICE.md, office-printing.ico, side.bmp, README.txt
 ;
 ; Silent install, for anyone setting up many computers:
 ;   PrintBridgeSetup.exe /S /ROLE=main|printer|client /NAME="Front desk"
@@ -1252,6 +1252,8 @@ Section "${BRAND}" SecMain
   CopyFiles /SILENT "$PLUGINSDIR\op.exe" "$INSTDIR\${EXE}"
   File "..\agent\tools\SumatraPDF.exe"
   File "SumatraPDF-LICENCE.txt"
+  File "/oname=LICENSE.txt" "..\..\LICENSE"
+  File "/oname=NOTICE.txt" "..\..\NOTICE.md"
   File "office-printing.ico"
   File "README.txt"
   ${IfNot} ${FileExists} "$INSTDIR\${EXE}"
@@ -1277,6 +1279,8 @@ Section "${BRAND}" SecMain
     ; Settings > Apps and no way to remove them.
     Delete "$INSTDIR\SumatraPDF.exe"
     Delete "$INSTDIR\SumatraPDF-LICENCE.txt"
+    Delete "$INSTDIR\LICENSE.txt"
+    Delete "$INSTDIR\NOTICE.txt"
     Delete "$INSTDIR\office-printing.ico"
     Delete "$INSTDIR\README.txt"
     RMDir "$INSTDIR"
@@ -1937,6 +1941,8 @@ Section "Uninstall"
   Delete "$INSTDIR\${EXE}.bak"
   Delete "$INSTDIR\SumatraPDF.exe"
   Delete "$INSTDIR\SumatraPDF-LICENCE.txt"
+  Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\NOTICE.txt"
   Delete "$INSTDIR\office-printing.ico"
   Delete "$INSTDIR\README.txt"
   Delete "$INSTDIR\update-now.vbs"

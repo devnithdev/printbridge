@@ -88,4 +88,4 @@ If you find a security problem, please don't put the details in a public issue. 
 
 ## License
 
-By contributing, you agree that your work is released under the [MIT License](LICENSE), like the rest of the project.
+By contributing, you agree that your work is released under the [GNU Affero General Public License](LICENSE), version 3 or any later version, like the rest of the project.

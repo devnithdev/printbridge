@@ -2,6 +2,7 @@
   "name": "print-platform-agent",
   "version": "4.2.33",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "description": "PrintBridge printer agent (macOS and Windows)",
   "author": "Devnith AE",
   "main": "agent.js",

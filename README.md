@@ -139,4 +139,4 @@ Contributions are welcome, and no printer is needed for most of them. Start with
 
 ## License
 
-Released under the [MIT License](LICENSE). Third-party components (`SumatraPDF`, `PDF.js`, `QRCode.js`) are included under their respective licenses in `Source code/installer/` and `Source code/server/public/vendor/`.
+Released under the [GNU Affero General Public License](LICENSE), version 3 or any later version: if you hand out a changed PrintBridge, or let people use one over a network, you must offer them its source code under the same licence. Versions up to 4.2.33 were released under the MIT License. See [NOTICE.md](NOTICE.md) for the details. Third-party components (`SumatraPDF`, `PDF.js`, `QRCode.js`) are included under their respective licenses in `Source code/installer/` and `Source code/server/public/vendor/`.
