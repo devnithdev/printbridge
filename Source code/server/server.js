@@ -34,7 +34,7 @@ const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.33";
+const VERSION = "4.2.34";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -435,14 +435,14 @@ app.post("/api/print", upload.single("file"), handleAsync(async (req, res) => {
 
   // Worked out before the held file is taken, so a PDF that can't be changed stays held.
   let stapled = null;
-  if (options.staple) {
+  if (options.staple || options.margin) {
     try {
       stapled = await addStapleSpace(fs.readFileSync(fromHeld ? fromHeld.storedPath : readyPath),
-        { pageRanges: options.pageRanges, sides: options.sides, backPages });
+        { pageRanges: options.pageRanges, sides: options.sides, backPages, staple: options.staple, margin: options.margin });
     } catch (err) {
       console.log("Couldn't add the staple space: " + err.message);
       if (readyPath) fs.unlink(readyPath, () => {});
-      res.status(400).json({ error: "A staple space can't be added to this file (it may be locked with a password). Untick it and print again." });
+      res.status(400).json({ error: "A staple space or margin can't be added to this file (it may be locked with a password). Untick it and print again." });
       return;
     }
     if (fromHeld && held.get(fromHeld.id) !== fromHeld) {

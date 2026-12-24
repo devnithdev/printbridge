@@ -397,6 +397,7 @@ function defaultEntryOptions() {
     orientation: "auto",
     scaling: "fit",
     staple: false,
+    margin: false,
   };
 }
 
@@ -864,11 +865,12 @@ function renderPreview() {
   if (all) all.onclick = () => { entry.chosen.clear(); entry.rangesBad = false; renderPrintModal(); };
 }
 
-// The staple space on page n, the way the main computer cuts it (lib/staple.js):
-// how much the page shrinks, and which corner it moves towards. null: none.
+// The staple space and left margin on page n, the way the main computer cuts them
+// (lib/staple.js): how much the page shrinks, and the space left of it and above it
+// as fractions of the page. null: none.
 function stapleShift(entry, n, pageW, pageH) {
   const opts = entryLayout(entry);
-  if (!entry || !opts.staple) return null;
+  if (!entry || (!opts.staple && !opts.margin)) return null;
   const pages = entry.chosen.size
     ? [...entry.chosen].sort((a, b) => a - b)
     : Array.from({ length: entry.pageCount }, (_, i) => i + 1);
@@ -876,8 +878,12 @@ function stapleShift(entry, n, pageW, pageH) {
   const two = opts.sides !== "one-sided";
   if (i < 0 || pages.length <= (two ? 2 : 1)) return null; // not printed, or one sheet
   const back = two && i % 2 === 1;
-  const vertical = (opts.sides !== "two-sided-short-edge") === (pageH >= pageW); // the back turns over a side edge
-  return { k: Math.max(1 - 34 / Math.min(pageW, pageH), 0.5), right: !back || !vertical, bottom: !back || vertical };
+  const left = opts.margin ? 57 : 34, top = opts.staple ? 34 : 0;
+  const k = Math.max(Math.min((pageW - left) / pageW, (pageH - top) / pageH), 0.5);
+  let sx = 1 - k, sy = top ? 1 - k : (1 - k) / 2;
+  if (back && (opts.sides !== "two-sided-short-edge") === (pageH >= pageW)) sx = 0; // turned over a side edge
+  else if (back) sy = 1 - k - sy;
+  return { k, sx, sy };
 }
 
 // Where the page sits on the sheet of paper, as fractions of the paper, for
@@ -903,8 +909,8 @@ function placeOnPaper(pageW, pageH, n) {
   let y = (paperH - h) / 2;
   const shift = stapleShift(entry, n, pageW, pageH);
   if (shift) {
-    if (shift.right) x += w * (1 - shift.k);
-    if (shift.bottom) y += h * (1 - shift.k);
+    x += w * shift.sx;
+    y += h * shift.sy;
     w *= shift.k;
     h *= shift.k;
   }
@@ -1113,6 +1119,7 @@ function onRangesTyped() {
 function renderSegments() {
   const opts = entryLayout(activeEntry());
   $("optStaple").checked = !!opts.staple;
+  $("optMargin").checked = !!opts.margin;
   for (const [id, key] of [["segOrientation", "orientation"], ["segScaling", "scaling"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       const on = button.dataset.value === opts[key];
@@ -1123,13 +1130,15 @@ function renderSegments() {
 }
 
 function setupSegments() {
-  $("optStaple").addEventListener("change", () => {
-    const entry = activeEntry();
-    if (entry) updateEntryOption(entry, "staple", $("optStaple").checked);
-    renderSettingsScope();
-    renderPreview();
-    if (viewPage) renderPageView();
-  });
+  for (const [id, key] of [["optStaple", "staple"], ["optMargin", "margin"]]) {
+    $(id).addEventListener("change", () => {
+      const entry = activeEntry();
+      if (entry) updateEntryOption(entry, key, $(id).checked);
+      renderSettingsScope();
+      renderPreview();
+      if (viewPage) renderPageView();
+    });
+  }
   for (const [id, key] of [["segOrientation", "orientation"], ["segScaling", "scaling"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       button.addEventListener("click", () => {
@@ -1906,6 +1915,7 @@ async function submitPrint() {
         orientation: o.orientation,
         scaling: o.scaling,
         staple: o.staple,
+        margin: o.margin,
       },
       tryOtherPrinter: printersFor(job.entry).length > 1 ? "false" : (job.entry.tryOtherPrinter || "false"),
     };

@@ -4,6 +4,35 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.34": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "New left space: tick it on the print screen to leave 2 cm clear down the left side, for hole punching or binding.",
+        "It works when the job is more than one sheet. On both sides, the back is kept clear along the same edge of the paper.",
+        "PrintBridge is still free and open source, now under the AGPL-3.0 licence.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "අලුත් වම් පැත්තේ ඉඩ: සිදුරු විදීමට හෝ binding සඳහා වම් පැත්තේ 2 cm ක් හිස්ව තැබීමට මුද්‍රණ තිරයේ එය සලකුණු කරන්න.",
+        "කොළ එකකට වඩා ඇති විට මෙය ක්‍රියා කරයි. දෙපැත්තේම මුද්‍රණය කරන විට, පිටුපසත් කොළයේ එම දාරයම හිස්ව තැබේ.",
+        "PrintBridge තවමත් නොමිලේ සහ open source වේ. දැන් එය AGPL-3.0 බලපත්‍රය යටතේ ය.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "புதிய இடதுபக்க இடம்: துளையிட அல்லது binding செய்ய இடதுபக்கத்தில் 2 cm காலியாக விட, அச்சுத் திரையில் அதைத் தேர்வு செய்யவும்.",
+        "ஒன்றுக்கும் மேற்பட்ட தாள்கள் உள்ளபோது இது செயல்படும். இருபுறமும் அச்சிடும்போது, பின்புறத்திலும் தாளின் அதே விளிம்பு காலியாக இருக்கும்.",
+        "PrintBridge இப்போதும் இலவசம், open source. இப்போது AGPL-3.0 உரிமத்தின் கீழ் உள்ளது.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.33": {
     en: {
       title: "What's new in PrintBridge",

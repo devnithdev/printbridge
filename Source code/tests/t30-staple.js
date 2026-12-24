@@ -1,10 +1,10 @@
-// Staple space: only jobs of more than one sheet are changed; the clear corner is the top left as the page is shown
+// Staple space and left margin: only jobs of more than one sheet are changed; the clear corner is the top left as the page is shown
 // (also on turned pages), the matching corner on back sides; the website changes the job's copy and says so when it can't.
 const fs = require("fs"), os = require("os"), path = require("path"), assert = require("assert");
 const ROOT = path.join(__dirname, "..");
 const NODE_PATH = [path.join(ROOT, "server", "node_modules"), process.env.NODE_PATH || ""].join(path.delimiter);
 const { PDFDocument, PDFName, PDFRawStream, degrees, decodePDFRawStream } = require(path.join(ROOT, "server", "node_modules", "pdf-lib"));
-const { addStapleSpace, SPACE } = require(path.join(ROOT, "server", "lib", "staple.js"));
+const { addStapleSpace, SPACE, MARGIN } = require(path.join(ROOT, "server", "lib", "staple.js"));
 let n = 0; const ok = (c, m) => { assert(c, m); n++; console.log("  ok -", m); };
 
 async function make(count, turn = 0, w = 595, h = 842) {
@@ -24,29 +24,51 @@ async function gaps(bytes) {
     const [k, tx, ty] = m.slice(1).map(Number), { width, height } = page.getCropBox();
     let g = [tx, height - ty - k * height, width - tx - k * width, ty]; // as stored: left, top, right, bottom
     for (let r = page.getRotation().angle; r > 0; r -= 90) g = [g[3], g[0], g[1], g[2]]; // turned clockwise
-    return g.map((v) => (v >= SPACE - 0.1 ? "gap" : v < 0.1 ? "-" : "small")).join(" ");
+    return g.map((v) => (v >= MARGIN - 0.1 ? "wide" : v >= SPACE - 0.1 ? "gap" : v < 0.1 ? "-" : "small")).join(" ");
   });
 }
 
 const FRONT = "gap gap - -"; // left and top clear
 
 (async () => {
-  ok(await addStapleSpace(await make(1), { sides: "one-sided" }) === null, "one page is left alone");
-  ok(await addStapleSpace(await make(2), { sides: "two-sided-long-edge" }) === null, "two pages on one sheet are left alone");
-  ok(await addStapleSpace(await make(5), { pageRanges: "3", sides: "one-sided" }) === null, "one chosen page is left alone");
+  ok(await addStapleSpace(await make(1), { staple: true, sides: "one-sided" }) === null, "one page is left alone");
+  ok(await addStapleSpace(await make(2), { staple: true, sides: "two-sided-long-edge" }) === null, "two pages on one sheet are left alone");
+  ok(await addStapleSpace(await make(5), { staple: true, pageRanges: "3", sides: "one-sided" }) === null, "one chosen page is left alone");
 
   for (const turn of [0, 90, 180, 270]) {
-    const got = await gaps(await addStapleSpace(await make(2, turn), { sides: "one-sided" }));
+    const got = await gaps(await addStapleSpace(await make(2, turn), { staple: true, sides: "one-sided" }));
     // Sideways pages too: the gaps are read as the page is shown.
     ok(got.every((g) => g === FRONT), "top left is clear on a page turned " + turn + ": " + got[0]);
   }
 
-  const long = await gaps(await addStapleSpace(await make(4), { sides: "two-sided-long-edge" }));
+  const long = await gaps(await addStapleSpace(await make(4), { staple: true, sides: "two-sided-long-edge" }));
   ok(long[0] === FRONT && long[1] === "- gap gap -", "long edge: the back is clear at the top right");
-  const short = await gaps(await addStapleSpace(await make(4), { sides: "two-sided-short-edge" }));
+  const short = await gaps(await addStapleSpace(await make(4), { staple: true, sides: "two-sided-short-edge" }));
   ok(short[1] === "gap - - gap", "short edge: the back is clear at the bottom left");
-  const hand = await gaps(await addStapleSpace(await make(5), { pageRanges: "1,3,5", sides: "one-sided", backPages: "4,2" }));
+  const hand = await gaps(await addStapleSpace(await make(5), { staple: true, pageRanges: "1,3,5", sides: "one-sided", backPages: "4,2" }));
   ok(hand[0] === FRONT && hand[4] === FRONT && hand[1] === "- gap gap -" && hand[3] === "- gap gap -", "by hand: fronts and backs each clear their own corner");
+
+  // The left margin: 2 cm down the left, on the same edge of the paper on the back of a sheet.
+  const margin = (count, more, turn) => make(count, turn).then((pdf) => addStapleSpace(pdf, Object.assign({ margin: true, sides: "one-sided" }, more)));
+  ok(await addStapleSpace(await make(3), { sides: "one-sided" }) === null, "nothing asked for: left alone");
+  ok(await margin(1) === null, "margin: one page is left alone");
+  const side = await gaps(await margin(2));
+  ok(side.every((g) => g === "wide gap - gap"), "margin: 2 cm clear on the left, the page halfway down: " + side[0]);
+  for (const turn of [90, 180, 270]) {
+    const turned = await gaps(await margin(2, {}, turn));
+    const want = turn === 180 ? "wide gap - gap" : "wide small - small";
+    ok(turned.every((g) => g === want), "margin on a page turned " + turn + ": still the left as shown: " + turned[0]);
+  }
+  const mlong = await gaps(await margin(4, { sides: "two-sided-long-edge" }));
+  ok(mlong[0] === "wide gap - gap" && mlong[1] === "- gap wide gap", "margin, long edge: the back has it on the right");
+  const mshort = await gaps(await margin(4, { sides: "two-sided-short-edge" }));
+  ok(mshort[1] === "wide gap - gap", "margin, short edge: the back has it on the left");
+  const mhand = await gaps(await margin(4, { pageRanges: "1,3", backPages: "4,2" }));
+  ok(mhand[0] === "wide gap - gap" && mhand[1] === "- gap wide gap", "margin, by hand: the backs have it on the right");
+  const both = await gaps(await margin(2, { staple: true }));
+  ok(both.every((g) => g === "wide wide - -"), "both: the left strip and the top corner clear: " + both[0]);
+  const bothBack = await gaps(await margin(4, { staple: true, sides: "two-sided-long-edge" }));
+  ok(bothBack[1] === "- wide wide -", "both, long edge: the back is clear at the top and the right");
 
   // Awkward files: pages sharing one content list or note, a crop box bigger than the paper, a damaged page.
   const lib = require(path.join(ROOT, "server", "node_modules", "pdf-lib"));
@@ -55,13 +77,13 @@ const FRONT = "gap gap - -"; // left and top clear
   const shared = odd.context.register(odd.context.obj([odd.context.register(odd.context.contentStream([lib.rectangle(0, 0, 10, 10)]))]));
   const note = odd.context.register(odd.context.obj({ Type: "Annot", Subtype: "Square", Rect: [0, 0, 100, 100] }));
   for (const p of [a, b]) { p.node.set(PDFName.of("Contents"), shared); p.node.set(PDFName.of("Annots"), odd.context.obj([note])); p.setCropBox(-100, -100, 795, 1042); }
-  const even = await PDFDocument.load(await addStapleSpace(await odd.save(), { sides: "one-sided" }));
+  const even = await PDFDocument.load(await addStapleSpace(await odd.save(), { staple: true, sides: "one-sided" }));
   ok(even.getPages().every((p) => p.node.Contents().size() === 3), "a shared content list is shrunk once per page");
   const rects = even.getPages().map((p) => p.node.Annots().lookup(0).get(PDFName.of("Rect")).asArray().map((v) => Math.round(v.asNumber())).join(" "));
   ok(rects[0] === rects[1] && rects[0] === "34 0 128 94", "a shared note moves once, measured from the paper's own corner: " + rects[0]);
   const whole = Buffer.from(await (await PDFDocument.load(await make(2))).save({ useObjectStreams: false })).toString("latin1");
   const damaged = Buffer.from(whole.replace(/\n3 0 obj\n<</, "$& ) "), "latin1");
-  ok(await addStapleSpace(damaged, { sides: "one-sided" }).then(() => false, () => true), "a damaged file is refused, not printed with a part missing");
+  ok(await addStapleSpace(damaged, { staple: true, sides: "one-sided" }).then(() => false, () => true), "a damaged file is refused, not printed with a part missing");
 
   // The website: the job's copy is changed, and a file that can't be changed is refused.
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbst-"));
@@ -103,6 +125,11 @@ const FRONT = "gap gap - -"; // left and top clear
     const once = await upload(await make(2));
     await call("/api/print", json({ uploadId: once, printerId: printers[0].id, options: { staple: true } }));
     ok((await call("/api/uploads/" + once)).status === 404, "printed with the space and not kept: no longer held");
+    const sent2 = new Promise((resolve) => ws.once("message", (raw) => { const m = JSON.parse(raw); if (m.type === "job") resolve(m); }));
+    await call("/api/print", json({ uploadId: await upload(await make(2)), printerId: printers[0].id, options: { margin: true } }));
+    const job2 = await sent2;
+    const file2 = await call(new URL(job2.fileUrl, base).pathname, { headers: { authorization: "Bearer " + token } });
+    ok(job2.options.margin === true && (await gaps(Buffer.from(await file2.arrayBuffer())))[0] === "wide gap - gap", "the margin alone reaches the printer computer");
     console.log("All " + n + " checks passed.");
   } finally {
     if (ws) ws.close();
