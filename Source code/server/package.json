@@ -1,6 +1,6 @@
 {
   "name": "print-platform-server",
-  "version": "4.2.34",
+  "version": "4.2.35",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "description": "PrintBridge web server",

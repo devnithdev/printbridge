@@ -4,6 +4,38 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.35": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "New left space: tick it on the print screen to leave 2 cm clear down the left side, for hole punching or binding. It works when the job is more than one sheet.",
+        "Printouts no longer get lost when a printer's computer drops off the network for a moment. They are sent again as soon as it is back.",
+        "Security and reliability fixes from a full check of PrintBridge, including printing from anywhere and stuck printouts on Macs.",
+        "PrintBridge is still free and open source, now under the AGPL-3.0 licence.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "අලුත් වම් පැත්තේ ඉඩ: සිදුරු විදීමට හෝ binding සඳහා වම් පැත්තේ 2 cm ක් හිස්ව තැබීමට මුද්‍රණ තිරයේ එය සලකුණු කරන්න. කොළ එකකට වඩා ඇති විට මෙය ක්‍රියා කරයි.",
+        "ප්‍රින්ටරයේ පරිගණකය මොහොතකට network එකෙන් ඉවත් වුවත් මුද්‍රණ තවදුරටත් නැති නොවේ. එය නැවත සම්බන්ධ වූ විගස ඒවා නැවත යවයි.",
+        "PrintBridge සම්පූර්ණයෙන් පරීක්ෂා කර කළ ආරක්ෂක සහ විශ්වසනීයත්ව නිවැරදි කිරීම්. ඕනෑම තැනක සිට මුද්‍රණය සහ Mac වල හිරවූ මුද්‍රණ ද ඊට ඇතුළත් ය.",
+        "PrintBridge තවමත් නොමිලේ සහ open source වේ. දැන් එය AGPL-3.0 බලපත්‍රය යටතේ ය.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "புதிய இடதுபக்க இடம்: துளையிட அல்லது binding செய்ய இடதுபக்கத்தில் 2 cm காலியாக விட, அச்சுத் திரையில் அதைத் தேர்வு செய்யவும். ஒன்றுக்கும் மேற்பட்ட தாள்கள் உள்ளபோது இது செயல்படும்.",
+        "பிரிண்டரின் கணினி சிறிது நேரம் network இணைப்பை இழந்தாலும் அச்சுகள் இனி தொலையாது. அது மீண்டும் இணைந்தவுடன் அவை மறுபடியும் அனுப்பப்படும்.",
+        "PrintBridge முழுவதையும் சோதித்துச் செய்த பாதுகாப்பு மற்றும் நம்பகத்தன்மை திருத்தங்கள். எங்கிருந்தும் அச்சிடுதல், Mac-இல் சிக்கிய அச்சுகள் ஆகியவையும் இதில் அடங்கும்.",
+        "PrintBridge இப்போதும் இலவசம், open source. இப்போது AGPL-3.0 உரிமத்தின் கீழ் உள்ளது.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.34": {
     en: {
       title: "What's new in PrintBridge",
