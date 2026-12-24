@@ -224,7 +224,7 @@ const log = (c) => { try { return fs.readFileSync(path.join(c.dir, "logs", "upda
   const pub = (cmd) => execFileSync(process.execPath, [path.join(src, "release", "publish-update.js")].concat(cmd), { encoding: "utf8" });
   pub(["keygen", "--key", keyFile]);
   const keys = require(path.join(src, "desktop/lib/update-key.js")).PUBLIC_KEYS;
-  ok(keys.length === 1 && fs.existsSync(keyFile) && (fs.statSync(keyFile).mode & 0o077) === 0, "keygen: private key kept outside the source (only its owner can read it), public half put in update-key.js");
+  ok(keys.length === 1 && fs.existsSync(keyFile) && (process.platform === "win32" || (fs.statSync(keyFile).mode & 0o077) === 0), "keygen: private key kept outside the source (only its owner can read it), public half put in update-key.js");
   let refused = false;
   try { pub(["keygen", "--key", path.join(os.tmpdir(), "nonexistent-key-" + process.pid + ".pem")]); } catch (e) { refused = /already trusts a signing key/.test(String(e.stderr)); }
   ok(refused, "keygen won't quietly replace a key the build already trusts");

@@ -420,7 +420,13 @@ function handleConnection(socket, request) {
 
       // If the same agent is already connected, drop the older connection.
       const existing = socketsByAgentId.get(agent.id);
-      if (existing && existing !== socket) existing.close(4004, "Replaced");
+      if (existing && existing !== socket) {
+        // Jobs sent into the old connection may never have arrived: they wait
+        // again, and are sent once more below (the agent ignores one it has).
+        socketsByAgentId.delete(agent.id);
+        existing.close(4004, "Replaced");
+        events.emit("agent-offline", agent.id);
+      }
 
       socketsByAgentId.set(agent.id, socket);
       agentIdBySocket.set(socket, agent.id);

@@ -249,8 +249,8 @@ async function collect(job) {
   const person = state.people.find((p) => p.id === job.personId && p.codeHash === job.hash);
   const base = { relayId: job.id, person: job.person, personId: job.personId, printer: job.printer, fileName: safeName(job.name) };
   if (!person || person.active === false) {
-    addLog(Object.assign(base, { result: "rejected", message: "code switched off" }));
-    await report(job.id, "rejected", "This code has been switched off.", true);
+    addLog(Object.assign(base, { result: "rejected", message: "This code has been switched off." }));
+    await report(job.id, "rejected", "This code has been switched off.", true).catch(() => {});
     return;
   }
   const blob = await request("GET", "/office/jobs/" + job.id + "/file", null, { raw: true, timeoutMs: 120000 });
@@ -258,8 +258,8 @@ async function collect(job) {
   try {
     unlocked = unlock(job, blob);
   } catch (err) {
-    addLog(Object.assign(base, { result: "failed", message: "couldn't unlock the file" }));
-    await report(job.id, "failed", "The file couldn't be unlocked at the office. Send it again.", true);
+    addLog(Object.assign(base, { result: "failed", message: "The file couldn't be unlocked at the office. Send it again." }));
+    await report(job.id, "failed", "The file couldn't be unlocked at the office. Send it again.", true).catch(() => {});
     return;
   }
   const fileName = safeName(unlocked.header.name || job.name);
@@ -331,11 +331,13 @@ async function poll() {
     if (alive) lastAlive = now;
     if (full) lastFull = now;
     // A job already handled can still be listed for a minute (the online
-    // store catches up slowly): it is only told "collected" again.
+    // store catches up slowly): it is only told "collected" again, with how it
+    // is going now (not how it was when collected, which would undo "done").
     for (const job of res.jobs || []) {
       if (!job || typeof job !== "object") continue;
       if (state.handled[job.id]) {
-        report(job.id, state.handled[job.id], "", true).catch(() => {});
+        const e = state.log.find((x) => x.relayId === job.id) || { result: state.handled[job.id] };
+        await report(job.id, e.result === "expired" ? "failed" : e.result, e.message, true).catch(() => {});
         continue;
       }
       try {

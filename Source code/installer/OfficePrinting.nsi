@@ -1200,8 +1200,9 @@ Section "${BRAND}" SecMain
   !insertmacro QUIET '"$SYSDIR\schtasks.exe" /End /TN "${APP}"'
   !insertmacro QUIET '"$SYSDIR\schtasks.exe" /Delete /TN "${APP}" /F'
   !insertmacro QUIET '"$SYSDIR\taskkill.exe" /F /IM ${EXE}'
-  ; A running SumatraPDF would lock its file and make the copy below fail.
-  !insertmacro QUIET '"$SYSDIR\taskkill.exe" /F /IM SumatraPDF.exe'
+  ; Its own SumatraPDF, if running, would lock its file and make the copy below
+  ; fail. Only that one: someone may be reading a PDF in a SumatraPDF of theirs.
+  !insertmacro QUIET `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "Get-Process SumatraPDF | Where-Object { $$_.Path -eq '$INSTDIR\SumatraPDF.exe' } | Stop-Process -Force"`
   Sleep 1500
 
   DetailPrint "Copying files..."

@@ -16,7 +16,7 @@ const PROBLEMS = [
   [/PaperProblem|ManualFeed/i, "Paper problem"],
   [/NoToner|OutOfToner|toner-empty|marker-supply-empty/i, "Out of toner or ink"],
   [/DoorOpen|door-open|cover-open/i, "A cover or door is open"],
-  [/Offline|NotAvailable|not responding|unable to (connect|locate)|printer is busy/i, "Switched off or not connected"],
+  [/Offline|NotAvailable|not responding|unreachable|become available|unable to (connect|locate)|printer is busy/i, "Switched off or not connected"],
   [/Paused/i, "Paused on its computer"],
   [/OutputBinFull/i, "Output tray is full"],
   [/Error|UserIntervention|Blocked/i, "Needs attention"],
@@ -65,13 +65,16 @@ async function windowsClear(printerName) {
 
 // --- macOS (CUPS) ------------------------------------------------------------
 
-// CUPS doesn't give a job's age in a form that is easy to read, so each job
-// is timed from when this program first saw it.
+// Each job's line ends with when it was sent, "Thu Dec 24 08:14:02 2026" when
+// asked in plain English. If that can't be read, the job is timed from when
+// this program first saw it.
 const firstSeen = new Map();
+const SENT_AT = /[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d\d:\d\d:\d\d \d{4}\s*$/;
 
-async function macHealth() {
-  const p = await run("lpstat", ["-p"], { timeout: 15000 });
-  const o = await run("lpstat", ["-o"], { timeout: 15000 });
+async function macHealth(ask = run) {
+  const env = Object.assign({}, process.env, { LC_ALL: "C" });
+  const p = await ask("lpstat", ["-p"], { timeout: 15000, env });
+  const o = await ask("lpstat", ["-o"], { timeout: 15000, env });
   if (!p.ok) return null;
   const now = Date.now();
   const printers = new Map();
@@ -79,7 +82,8 @@ async function macHealth() {
   for (const line of String(p.stdout).split("\n")) {
     const m = line.match(/^printer (\S+) (.*)$/);
     if (m) {
-      current = { name: m[1], states: /disabled/.test(m[2]) ? "Paused" : "", waiting: 0, oldestMinutes: 0, removed: 0, jobs: [] };
+      current = { name: m[1], states: /disabled/.test(m[2]) ? "Paused" : "", waiting: 0, oldestMinutes: 0, removed: 0,
+        printing: (m[2].match(/now printing (\S+?)\.?(\s|$)/) || [])[1] };
       printers.set(current.name, current);
     } else if (current && line.trim()) {
       current.states += "," + line.trim(); // the reason CUPS gives, e.g. "media-empty-error"
@@ -92,11 +96,12 @@ async function macHealth() {
     const printer = printers.get(id.slice(0, dash));
     if (!printer) continue;
     seen.add(id);
-    if (!firstSeen.has(id)) firstSeen.set(id, now);
+    if (!firstSeen.has(id)) firstSeen.set(id, Math.min(now, Date.parse((line.match(SENT_AT) || [])[0]) || now));
     const minutes = Math.floor((now - firstSeen.get(id)) / 60000);
-    // A job CUPS is processing is printing: leave it, however long it takes.
-    if (minutes >= STALE_MINUTES && !/processing/i.test(line)) {
-      await run("cancel", [id], { timeout: 15000 });
+    // One that is printing without a problem is left, however long it takes.
+    const printing = printer.printing === id && !describe(printer.states);
+    if (minutes >= STALE_MINUTES && !printing) {
+      await ask("cancel", [id], { timeout: 15000 });
       printer.removed++;
     } else {
       printer.waiting++;
@@ -104,7 +109,7 @@ async function macHealth() {
     }
   }
   for (const id of firstSeen.keys()) if (!seen.has(id)) firstSeen.delete(id);
-  return [...printers.values()].map(({ jobs, ...rest }) => rest);
+  return [...printers.values()].map(({ printing, ...rest }) => rest);
 }
 
 async function macClear(printerName) {
@@ -131,4 +136,4 @@ function clearPrinterQueue(printerName) {
   return (IS_WINDOWS ? windowsClear(printerName) : macClear(printerName)).catch(() => false);
 }
 
-module.exports = { printerHealth, clearPrinterQueue, describe, STALE_MINUTES };
+module.exports = { printerHealth, clearPrinterQueue, macHealth, describe, STALE_MINUTES };

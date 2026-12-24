@@ -35,6 +35,7 @@ websites (`fake-web.js`) on spare ports, so nothing else needs to be running.
     node t29-many-printers.js   any file on any printer: one print for each file and printer, what the chosen printers can all do, a file kept until its last printer has it
     node t30-staple.js          the staple space: only jobs of more than one sheet, the right corner on fronts and backs, files that can't be changed are refused
     node t31-source-link.js     the pages link to the source code of the version they run
+    node t32-lost-and-stuck.js  a job sent into a dead connection is sent again; a Mac's stuck printouts keep their age over a restart; an update that failed is undone even if one step can't start
 
 These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
 the installer) are covered by manual checks on Windows and Mac.

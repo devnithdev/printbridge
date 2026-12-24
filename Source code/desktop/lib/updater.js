@@ -357,12 +357,13 @@ async function busyReason() {
 
 const xmlText = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// Never throws: a program that can't start at all is just a failed step, so what comes after it still happens.
 function run(cmd, args, timeoutMs) {
   return new Promise((resolve) => {
     execFile(cmd, args, { timeout: timeoutMs || 60000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (error, stdout, stderr) => {
       resolve({ ok: !error, code: error ? (typeof error.code === "number" ? error.code : -1) : 0, out: String(stdout || "") + String(stderr || ""), error });
     });
-  });
+  }).catch((error) => ({ ok: false, code: -1, out: "", error }));
 }
 
 const SCHTASKS = () => path.join(process.env.SystemRoot || process.env.windir || "C:\\Windows", "System32", "schtasks.exe");
@@ -818,7 +819,8 @@ async function restorePrevious(plan, backup) {
   if (!target || !fs.existsSync(backup)) {
     log.line("No copy of the previous program to put back.");
   }
-  if (plan.platform === "windows" && P.IS_WINDOWS) {
+  const restartTest = process.env.OP_UPDATE_RESTART_CMD; // a test must never touch this computer's real PrintBridge
+  if (plan.platform === "windows" && P.IS_WINDOWS && !restartTest) {
     await run(SCHTASKS(), ["/End", "/TN", P.TASK_NAME]);
     await run("taskkill.exe", ["/F", "/IM", path.basename(target)]);
     let copied = false;
@@ -836,7 +838,7 @@ async function restorePrevious(plan, backup) {
     if (!copied) log.line("Couldn't put the previous program back: it stayed locked.");
     return copied;
   }
-  if (plan.platform === "mac" && P.IS_MAC) {
+  if (plan.platform === "mac" && P.IS_MAC && !restartTest) {
     await run("/bin/launchctl", ["bootout", "system/" + SERVICE_LABEL]);
     let copied = false;
     try { fs.copyFileSync(backup, target); fs.chmodSync(target, 0o755); copied = true; } catch (err) { log.line("Couldn't put the previous program back: " + err.message); }
@@ -846,8 +848,8 @@ async function restorePrevious(plan, backup) {
   // Tests: put the file back, then whatever restarts the stand-in.
   let copied = false;
   try { if (target && fs.existsSync(backup)) { fs.copyFileSync(backup, target); copied = true; } } catch (err) { log.line("Couldn't put the previous program back: " + err.message); }
-  if (process.env.OP_UPDATE_RESTART_CMD) {
-    const parts = JSON.parse(process.env.OP_UPDATE_RESTART_CMD);
+  if (restartTest) {
+    const parts = JSON.parse(restartTest);
     await run(parts[0], parts.slice(1));
   }
   return copied;
@@ -961,7 +963,7 @@ function report() {
 }
 
 module.exports = {
-  spreadText,
+  spreadText, run,
   start, applyUpdate, isInstalling, report, compareVersions, signatureMatches, fetchManifest, updateDir, updateNowOutcome, readState,
   UPDATE_TASK, UPDATE_LABEL, UPDATE_PLIST,
 };

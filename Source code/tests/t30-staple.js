@@ -87,7 +87,7 @@ const FRONT = "gap gap - -"; // left and top clear
 
   // The website: the job's copy is changed, and a file that can't be changed is refused.
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "pbst-"));
-  const PORT = 3731, base = "http://127.0.0.1:" + PORT;
+  const PORT = 3733, base = "http://127.0.0.1:" + PORT;
   const server = require("child_process").fork(path.join(ROOT, "server", "server.js"), [], { silent: true, env: Object.assign({}, process.env, { NODE_PATH, PORT: String(PORT), PRINT_DATA_DIR: path.join(home, "web"), PRINT_UPLOAD_DIR: path.join(home, "web", "up"), NO_DISCOVERY: "1" }) });
   const WebSocket = require(path.join(ROOT, "server", "node_modules", "ws"));
   let ws;

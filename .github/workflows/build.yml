@@ -69,6 +69,7 @@ jobs:
           node t29-many-printers.js
           node t30-staple.js
           node t31-source-link.js
+          node t32-lost-and-stuck.js
 
   windows:
     name: Windows installer

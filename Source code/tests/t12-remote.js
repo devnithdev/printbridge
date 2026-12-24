@@ -219,11 +219,15 @@ function startAgent(token) {
   ok(r.status === 200 && /^[0-9a-f]{24}$/.test(r.json.id) && r.json.online === true, "a locked file is accepted, and the page says the office is online");
   const id1 = r.json.id;
   const stored = kv.get("blob:" + id1);
+  const listed = kv.get("job:" + id1);
   ok(stored && !stored.includes(doc1.subarray(0, 200)) && !stored.includes(Buffer.from("Invoice")), "what the page keeps is locked: neither the file nor its name can be read from it");
   ok(await waitFor(() => printed.length === 1, 10000), "the main computer collects it and it prints");
   ok(printed[0].data.equals(doc1), "the printed file is exactly the one sent");
   ok(printed[0].job.printer === "Front desk" && printed[0].job.options.copies === 2 && printed[0].job.options.sides === "two-sided-long-edge", "on her printer, with her copies and both sides");
   ok(await waitFor(async () => (await relayStatus(id1, amaraCode)) === "done", 10000), "the sender's page then shows Printed");
+  // Cloudflare's store can list a collected job a little longer.
+  kv.set("job:" + id1, listed); kv.set("queue", Buffer.from(JSON.stringify([id1])));
+  ok(await waitFor(() => !kv.has("job:" + id1), 10000) && (await relayStatus(id1, amaraCode)) === "done" && printed.length === 1, "...and keeps showing it if the page lists the job once more (printed once)");
   ok(!kv.has("blob:" + id1) && !kv.has("job:" + id1) && !(await KV.get("queue", "json")).includes(id1), "once collected, the file is gone from the page");
   ok((await relay("POST", "/api/status", { id: id1, code: kasunCode })).status === 404, "someone else's code can't see what happened to it");
   st = (await web("GET", "/api/remote")).json;
