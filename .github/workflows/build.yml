@@ -71,6 +71,7 @@ jobs:
           node t31-source-link.js
           node t32-lost-and-stuck.js
           node t33-printer-turns.js
+          node t34-really-printed.js
 
   windows:
     name: Windows installer

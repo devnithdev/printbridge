@@ -11,7 +11,7 @@ const { newId, newToken, hashToken } = require("./ids");
 const agents = require("./agents");
 
 const UPLOAD_DIR = process.env.PRINT_UPLOAD_DIR || path.join(__dirname, "..", "uploads");
-const FILE_LINK_MINUTES = 30;
+const FILE_LINK_MINUTES = 60; // as long as a job may wait (MAX_WAIT_MS)
 const JOB_HISTORY = 200; // how many finished jobs to keep
 
 // Statuses a job can be in. "queued" means waiting for its agent to come
@@ -145,8 +145,11 @@ function printerSupports(printer, options) {
 
 function issueFileToken(job) {
   const token = newToken();
-  job.fileTokenHash = hashToken(token);
-  job.fileTokenExpiresAt = Date.now() + FILE_LINK_MINUTES * 60 * 1000;
+  // Earlier links keep working: a job sent again after a dropped connection may
+  // still be waiting its turn at the printer's computer with the first one.
+  const now = Date.now();
+  job.fileLinks = (job.fileLinks || []).filter((l) => l.until > now).slice(-19)
+    .concat({ hash: hashToken(token), until: now + FILE_LINK_MINUTES * 60 * 1000 });
   return token;
 }
 
@@ -175,8 +178,7 @@ function createJob({ deviceId, label, file, printer, options, allowFailover, all
     statusMessage: "",
     createdAt: Date.now(),
     updatedAt: Date.now(),
-    fileTokenHash: null,
-    fileTokenExpiresAt: 0,
+    fileLinks: [],
     attempts: [],
     triedPrinterIds: [],
   };
@@ -274,8 +276,7 @@ function finish(job, status, message) {
   if (FINISHED.has(status)) {
     // The uploaded file is not needed any more.
     deleteJobFile(job);
-    job.fileTokenHash = null;
-    job.fileTokenExpiresAt = 0;
+    job.fileLinks = [];
     save();
   }
 }
@@ -400,9 +401,9 @@ function handleAgentOffline(agentId) {
 
 function fileForToken(jobId, token) {
   const job = db.jobs.find((j) => j.id === jobId);
-  if (!job || !job.fileTokenHash || !job.storedFile) return null;
-  if (job.fileTokenExpiresAt < Date.now()) return null;
-  if (hashToken(token) !== job.fileTokenHash) return null;
+  if (!job || !job.storedFile) return null;
+  const hash = hashToken(token);
+  if (!(job.fileLinks || []).some((l) => l.hash === hash && l.until >= Date.now())) return null;
   return { job, fullPath: path.join(UPLOAD_DIR, job.storedFile) };
 }
 

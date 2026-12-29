@@ -34,7 +34,7 @@ const flips = require("./lib/flips");
 const held = require("./lib/held");
 
 const PORT = parseInt(process.env.PORT, 10) || 3000;
-const VERSION = "4.2.35";
+const VERSION = "4.2.36";
 const MAX_UPLOAD_MB = parseInt(process.env.MAX_UPLOAD_MB, 10) || 50;
 const UPLOAD_DIR = jobs.UPLOAD_DIR;
 
@@ -551,7 +551,7 @@ app.post("/api/flips/:id/answer", (req, res) => {
 
 // The agent downloads the file through this link. The link only works with
 // the right one-time token AND the agent's own token, and it stops working
-// once the job is finished or after 30 minutes.
+// once the job is finished or after an hour.
 app.get("/api/files/:jobId/:token", (req, res) => {
   const found = jobs.fileForToken(req.params.jobId, req.params.token);
   if (!found) {

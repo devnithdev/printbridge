@@ -4,6 +4,35 @@
 // Google Translate, so the pop-up is marked "notranslate".
 // Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
 var WHATS_NEW = {
+  "4.2.36": {
+    en: {
+      title: "What's new in PrintBridge",
+      items: [
+        "\"Printed\" now shows only when the printer has taken the whole printout, so it may appear a little later than before.",
+        "If a printer is off or stuck and doesn't print within 30 minutes, the page now says so instead of saying Printed.",
+        "Printouts waiting their turn are no longer lost when a printer's computer drops off the network for a moment.",
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "PrintBridge හි අලුත් දේ",
+      items: [
+        "දැන් Printed ලෙස පෙන්වන්නේ ප්‍රින්ටරය මුළු මුද්‍රණයම ලබා ගත් පසුව පමණි. ඒ නිසා එය පෙරට වඩා මඳක් ප්‍රමාද වී පෙන්විය හැක.",
+        "ප්‍රින්ටරය off වී හෝ හිරවී මිනිත්තු 30ක් ඇතුළත මුද්‍රණය නොවුණොත්, Printed ලෙස පෙන්වීම වෙනුවට දැන් පිටුව ඒ බව කියයි.",
+        "ප්‍රින්ටරයේ පරිගණකය මොහොතකට network එකෙන් ඉවත් වුවත්, වාරය එනතුරු සිටින මුද්‍රණ තවදුරටත් නැති නොවේ.",
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "PrintBridge-இல் புதியவை",
+      items: [
+        "பிரிண்டர் முழு அச்சையும் பெற்ற பிறகே இப்போது Printed என்று காட்டும். அதனால் அது முன்பை விட சற்றுத் தாமதமாகத் தோன்றலாம்.",
+        "பிரிண்டர் off ஆக இருந்தாலோ சிக்கியிருந்தாலோ 30 நிமிடங்களுக்குள் அச்சாகாவிட்டால், Printed என்று காட்டாமல் பக்கம் இப்போது அதைச் சொல்லும்.",
+        "பிரிண்டரின் கணினி சிறிது நேரம் network இணைப்பை இழந்தாலும், முறைக்காகக் காத்திருக்கும் அச்சுகள் இனி தொலையாது.",
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.35": {
     en: {
       title: "What's new in PrintBridge",

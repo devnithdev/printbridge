@@ -23,7 +23,7 @@ const WebSocket = require("ws");
 const { listPrintersWithCapabilities } = require("./lib/printers");
 const durable = require("./lib/durable");
 const standbyCopy = require("./lib/standbycopy");
-const { printFile, waitUntilPrinterIdle, useDuplexStateFile, restorePendingDuplex } = require("./lib/print");
+const { printFile, waitUntilPrinterIdle, waitUntilPrinted, useDuplexStateFile, restorePendingDuplex } = require("./lib/print");
 const { printerHealth, clearPrinterQueue, STALE_MINUTES } = require("./lib/health");
 
 // When bundled with pkg, __dirname points *inside* the packaged snapshot,
@@ -51,7 +51,7 @@ const standbyKeeper = process.env.OP_STANDBY_DIR ? standbyCopy.keeper({
 }) : null;
 const STATUS_FILE = path.join(SETTINGS_DIR, "status.json");
 const DOWNLOAD_DIR = path.join(SETTINGS_DIR, "downloads");
-const VERSION = "4.2.35";
+const VERSION = "4.2.36";
 
 fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
 // Files left by a run that was stopped mid-job (power cut, update): never left lying around.
@@ -1010,7 +1010,23 @@ async function handleOneJobNow(job, key) {
     // (While it only waited for its turn, a restart just means it is sent again.)
     rememberJob(key, { status: "working", run: RUN_ID });
     reportStatus(job.jobId, "printing", "Sending to " + job.printer + ".");
+    const handedOver = Date.now();
     const result = await printFile(job.printer, filePath, job.options || {}, config);
+    if (!config.dryRun) {
+      reportStatus(job.jobId, "printing", "Waiting for " + job.printer + " to print it.");
+      // A minute less than the clean-up of stuck printouts (lib/health.js), which
+      // empties the queue too and would look like it had printed.
+      const left = (STALE_MINUTES - 1) * 60 * 1000 - (Date.now() - handedOver);
+      const out = await waitUntilPrinted(job.printer, filePath, result.nativeJobId, Math.max(left, 0));
+      const cleared = (clearedAt.get(job.printer) || 0) > handedOver;
+      if (out === "stuck" || cleared) {
+        const lost = new Error(cleared
+          ? job.printer + "'s queue was cleared at the office while this was printing. Check the printer, and send it again if it didn't come out."
+          : job.printer + " didn't print this in " + STALE_MINUTES + " minutes. Check that it is on and has paper, then send it again if it didn't come out.");
+        lost.noFailover = true; // part of it may have come out
+        throw lost;
+      }
+    }
     console.log("  printed:", result.detail);
     rememberJob(key, { status: "done", message: result.detail, nativeJobId: result.nativeJobId || "" });
     reportStatus(job.jobId, "done", result.detail, result.nativeJobId);

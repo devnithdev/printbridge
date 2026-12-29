@@ -8,6 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const { run, runPowerShell, IS_WINDOWS } = require("./printers");
+const { describe } = require("./health");
 const durable = require("./durable");
 
 // Stopped part-way: some pages may be out, so it must not be printed again
@@ -164,7 +165,7 @@ async function printWithSumatra(exe, printerName, filePath, options) {
     const detail = (result.stderr || result.stdout || "").trim();
     throw new Error(detail || "SumatraPDF could not print the file.");
   }
-  return { nativeJobId: "", detail: "Sent to the printer queue with SumatraPDF." };
+  return { nativeJobId: "", detail: "Printed with SumatraPDF." };
 }
 
 async function printWithGhostscript(exe, printerName, filePath, options) {
@@ -329,6 +330,48 @@ async function waitUntilPrinterIdle(printerName, maxMs, everyMs) {
   }
 }
 
+// Where one printout is in its printer's queue: "gone" (printed), "printing" (pages
+// are coming out), "waiting" (its turn, or a printer with a problem), or null when it
+// can't be told. Windows names it after the file, which is named after the job.
+async function whereInQueue(printerName, filePath, nativeJobId) {
+  if (IS_WINDOWS) {
+    const r = await runPowerShell(`
+$jobs = @(Get-PrintJob -PrinterName $env:PB_PRINTER -ErrorAction Stop | Where-Object { "$($_.DocumentName)".Contains($env:PB_JOB) })
+$left = @($jobs | Where-Object { -not ("$($_.JobStatus)" -match 'Printed|Complete' -and "$($_.JobStatus)" -notmatch 'Error|Offline|PaperOut|Blocked|UserIntervention') })
+if (-not $left.Count) { 'gone' }
+elseif (@($left | Where-Object { "$($_.JobStatus)" -match 'Printing' -and $_.PagesPrinted -gt 0 }).Count) { 'printing' }
+else { 'waiting' }`, { timeout: 60000, env: { PB_PRINTER: String(printerName), PB_JOB: path.basename(filePath) } });
+    const where = String(r.stdout || "").trim();
+    return r.ok && /^(gone|printing|waiting)$/.test(where) ? where : null;
+  }
+  const env = Object.assign({}, process.env, { LC_ALL: "C" });
+  const o = await run("lpstat", ["-o", printerName], { timeout: 15000, env });
+  if (!o.ok && (o.stderr || "").trim()) return null;
+  if (!String(o.stdout || "").split("\n").some((line) => line.split(/\s/)[0] === nativeJobId)) return "gone";
+  const p = await run("lpstat", ["-p", printerName], { timeout: 15000, env });
+  const now = (String(p.stdout || "").match(/now printing (\S+?)\.?(\s|$)/) || [])[1];
+  return now === nativeJobId && !describe(p.stdout) ? "printing" : "waiting";
+}
+
+// Handing a printout to Windows or macOS is not printing it: the printer may be off
+// or out of reach. Resolves "printed" once it has left the queue, "stuck" if it is
+// still waiting after maxMs, or "unknown". One whose pages are coming out may take longer.
+async function waitUntilPrinted(printerName, filePath, nativeJobId, maxMs, everyMs, where = whereInQueue) {
+  if (!IS_WINDOWS && !nativeJobId) return "unknown"; // nothing to look for
+  const started = Date.now();
+  let misses = 0; // one failed look (a busy spooler) says nothing yet
+  for (;;) {
+    const at = await where(printerName, filePath, nativeJobId).catch(() => null);
+    misses = at === null ? misses + 1 : 0;
+    if (misses >= 3) return "unknown";
+    if (at === "gone") return "printed";
+    const passed = Date.now() - started;
+    if (passed >= (at === "printing" ? maxMs * 2 : maxMs)) return "stuck";
+    // Often at first, so "Printed" shows soon; then rarely, as each look starts PowerShell.
+    await new Promise((resolve) => setTimeout(resolve, everyMs || (passed < 60000 ? 3000 : 10000)));
+  }
+}
+
 // --- the one function the agent calls -----------------------------------
 
 async function printFile(printerName, filePath, options, config) {
@@ -343,4 +386,4 @@ async function printFile(printerName, filePath, options, config) {
   return printWithLp(printerName, filePath, options);
 }
 
-module.exports = { printFile, sumatraSettings, lpArguments, waitUntilPrinterIdle, duplexScript, useDuplexStateFile, restorePendingDuplex };
+module.exports = { printFile, sumatraSettings, lpArguments, waitUntilPrinterIdle, waitUntilPrinted, duplexScript, useDuplexStateFile, restorePendingDuplex };
