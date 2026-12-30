@@ -10,7 +10,7 @@ var WHATS_NEW = {
       title: "Printing many files is easier",
       items: [
         ["files", "Choose once for all files", "Printer, copies and sides now apply to every file."],
-        ["change", "One file different?", "Press Change next to it."],
+        ["change", "One file different?", "Click that file, then change it. The others stay the same."],
         ["simple", "A simpler screen", "Rarely used options are under More settings."],
       ],
       ok: "Got it",
@@ -19,7 +19,7 @@ var WHATS_NEW = {
       title: "Files ගොඩක් print කරන එක දැන් ලේසියි",
       items: [
         ["files", "එක පාරක් තෝරන්න, files ඔක්කොටම", "Printer එක, copies ගාණ සහ sides දැන් හැම file එකකටම වැටෙනවා."],
-        ["change", "එක file එකක් විතරක් වෙනස් ද?", "ඒක ළඟ තියෙන Change ඔබන්න."],
+        ["change", "එක file එකක් විතරක් වෙනස් ද?", "ඒ file එක click කරලා වෙනස් කරන්න. අනිත් ඒවා එහෙමම තියෙනවා."],
         ["simple", "Screen එක දැන් සරලයි", "අඩුවෙන් පාවිච්චි වෙන දේවල් More settings යටතේ තියෙනවා."],
       ],
       ok: "හරි",
@@ -28,7 +28,7 @@ var WHATS_NEW = {
       title: "பல கோப்புகளை அச்சிடுவது இப்போது எளிது",
       items: [
         ["files", "எல்லா கோப்புகளுக்கும் ஒரே முறை தேர்வு", "பிரிண்டர், நகல்கள், பக்கங்கள் எல்லா கோப்புகளுக்கும் பொருந்தும்."],
-        ["change", "ஒரு கோப்பு மட்டும் வேறா?", "அதன் அருகில் உள்ள Change-ஐ அழுத்துங்கள்."],
+        ["change", "ஒரு கோப்பு மட்டும் வேறா?", "அந்தக் கோப்பை click செய்து மாற்றுங்கள். மற்றவை அப்படியே இருக்கும்."],
         ["simple", "திரை இப்போது எளிமையானது", "அரிதாகப் பயன்படும் அமைப்புகள் More settings-இல் உள்ளன."],
       ],
       ok: "சரி",

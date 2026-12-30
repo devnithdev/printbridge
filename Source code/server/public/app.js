@@ -419,7 +419,7 @@ function newEntry(fields) {
     chosen: new Set(),     // empty = every page
     printerIds: new Set(), // the printer this file goes to
     customPrinters: false, // user chose a printer for this file specifically
-    own: false,            // several files: this one has its own settings ("Change")
+    own: false,            // several files: this one has its own settings
     tryOtherPrinter: "false",
     options: defaultEntryOptions(),
     pictures: new Map(),   // "page@width" -> address of the rendered picture
@@ -427,10 +427,10 @@ function newEntry(fields) {
   }, fields);
 }
 
-// With several files the settings are chosen once, here, and copied to every file
-// that has none of its own. "Change" on a file shows that file's settings instead.
+// With several files, whatever is highlighted in the list is what the settings are for:
+// the "All files" line (kept here, and copied to every file with none of its own) or one file.
 let shared = newEntry({});
-let ownScope = false; // the settings on the right are for the file being shown only
+let ownScope = false; // one file is highlighted, not the "All files" line
 
 function settingsEntry() {
   return pendingFiles.length > 1 && !ownScope ? shared : activeEntry();
@@ -478,27 +478,31 @@ function leaveOwnScope() {
   ownScope = false;
 }
 
-function changeOneFile(entry) {
+// Highlights one file, or the "All files" line (null).
+function selectFile(entry) {
   leaveOwnScope();
-  activeIndex = pendingFiles.indexOf(entry);
-  entry.own = true;
-  ownScope = true;
+  if (entry) {
+    activeIndex = pendingFiles.indexOf(entry);
+    entry.own = true;
+    ownScope = true;
+  }
   renderPrinterChoices();
-  $("settingsScopeName").focus(); // on a phone this also scrolls down to it
+  const name = $("fileList").querySelector(".active .fname-btn");
+  if (name) name.focus({ preventScroll: true });
 }
 
-function backToAllFiles(sameAsOthers) {
+function sameAsOthers() {
   const entry = activeEntry();
-  if (sameAsOthers && entry) {
-    copyShared(entry);
-    entry.chosen.clear();
-    entry.rangesBad = false;
-    $("printMessage").textContent = "";
-  }
-  leaveOwnScope();
-  renderPrinterChoices();
-  const button = $("fileList").querySelector(".file-chip.active .change-btn");
-  if (button) button.focus();
+  copyShared(entry);
+  entry.chosen.clear();
+  entry.rangesBad = false;
+  $("printMessage").textContent = "";
+  selectFile(entry);
+}
+
+// All the files are being shown, or this one is.
+function inPreview(entry) {
+  return (pendingFiles.length > 1 && !ownScope) || activeEntry() === entry;
 }
 
 // After a setting changed: pass it on, and keep the tags on the left in step.
@@ -639,10 +643,10 @@ function uploadEntry(entry) {
     if (!event.lengthComputable) return;
     if (entry.sizeEl) {
       entry.sizeEl.textContent = entryStatusText(entry);
-      if (entry.status !== wasStatus && pendingFiles[activeIndex] === entry) renderPreview();
+      if (entry.status !== wasStatus && inPreview(entry)) renderPreview();
     } else {
       renderFileList();
-      if (entry.status !== wasStatus && pendingFiles[activeIndex] === entry) renderPreview();
+      if (entry.status !== wasStatus && inPreview(entry)) renderPreview();
     }
   };
   xhr.onloadend = () => {
@@ -755,12 +759,21 @@ function renderFileList() {
   const many = pendingFiles.length > 1;
   box.classList.toggle("long", pendingFiles.length > 6);
 
-  pendingFiles.forEach((entry, index) => {
+  if (many) {
     const row = document.createElement("div");
-    row.className = "file-chip" + (many && index === activeIndex ? " active" : "") +
+    row.className = "file-chip all-files" + (ownScope ? "" : " active");
+    row.innerHTML = '<div class="file-what"><button type="button" class="fname fname-btn" aria-pressed="' + !ownScope + '">All ' + pendingFiles.length +
+      ' files</button><span class="file-hint">Click one file below to change only that file</span></div>';
+    row.onclick = () => selectFile(null);
+    box.appendChild(row);
+  }
+
+  pendingFiles.forEach((entry, index) => {
+    const active = many && ownScope && index === activeIndex;
+    const row = document.createElement("div");
+    row.className = "file-chip" + (active ? " active" : "") +
       (entry.status === "error" ? " failed" : "");
-    const select = () => { leaveOwnScope(); activeIndex = index; renderPrinterChoices(); };
-    if (many) row.onclick = select; // a click anywhere on the row; the name is the keyboard way in
+    if (many) row.onclick = () => selectFile(entry); // a click anywhere on the row; the name is the keyboard way in
 
     const what = document.createElement("div");
     what.className = "file-what";
@@ -769,12 +782,12 @@ function renderFileList() {
     name.textContent = entry.name;
     if (many) {
       name.type = "button";
-      name.title = "Show this file";
-      name.setAttribute("aria-pressed", index === activeIndex ? "true" : "false");
+      name.title = "See this file and change only its settings";
+      name.setAttribute("aria-pressed", active ? "true" : "false");
     }
     what.appendChild(name);
     const pages = rangesText(entry.chosen);
-    const differs = many ? [entry.own ? ownText(entry) : "", entry.rangesBad ? "check the pages" : pages ? "pages " + pages : ""].filter(Boolean).join(", ") : "";
+    const differs = many ? [entry.own ? ownText(entry) : "", entry.rangesBad ? "check the pages" : pages ? (entry.chosen.size === 1 ? "page " : "pages ") + pages : ""].filter(Boolean).join(", ") : "";
     if (differs) {
       const tag = document.createElement("span");
       tag.className = "file-tag";
@@ -790,15 +803,6 @@ function renderFileList() {
     row.appendChild(size);
 
     if (many) {
-      if (entry.status !== "error") {
-        const change = document.createElement("button");
-        change.type = "button";
-        change.className = "linklike change-btn";
-        change.textContent = "Change";
-        change.setAttribute("aria-label", "Change settings for " + entry.name);
-        change.onclick = (event) => { event.stopPropagation(); changeOneFile(entry); };
-        row.appendChild(change);
-      }
       const remove = document.createElement("button");
       remove.type = "button";
       remove.innerHTML = "&times;";
@@ -806,7 +810,7 @@ function renderFileList() {
       remove.setAttribute("aria-label", "Leave out " + entry.name);
       remove.onclick = (event) => {
         event.stopPropagation();
-        leaveOwnScope();
+        if (index === activeIndex) leaveOwnScope(); // back to "All files"
         const [gone] = pendingFiles.splice(index, 1);
         discardEntry(gone);
         if (!pendingFiles.length) { closePrintModal(); return; }
@@ -820,6 +824,7 @@ function renderFileList() {
     box.appendChild(row);
   });
   box.scrollTop = scrolled;
+  renderSettingsScope();
 }
 
 // Several files and several printers: one list to choose from, for all files or for one.
@@ -854,6 +859,10 @@ function renderPreview() {
   hint.hidden = true;
   status.className = "preview-status";
   if (!entry) return;
+  if (pendingFiles.length > 1 && !ownScope) {
+    for (const e of pendingFiles.slice(0, MAX_THUMBS)) thumbs.appendChild(makeFileThumb(e));
+    return;
+  }
 
   if (entry.status === "uploading" || entry.status === "preparing") {
     status.innerHTML = '<span class="spinner" aria-hidden="true"></span>' +
@@ -916,8 +925,7 @@ function stapleShift(entry, n, pageW, pageH) {
 // the chosen paper size, orientation and scaling. Mirrors what the printer
 // computer does (SumatraPDF / CUPS): "automatic" turns the paper to suit
 // the page; "fit" leaves a small margin, as printers can't print to the edge.
-function placeOnPaper(pageW, pageH, n) {
-  const entry = activeEntry();
+function placeOnPaper(entry, pageW, pageH, n) {
   const opts = entryLayout(entry);
   const paperName = opts.paper || ($("optPaper") ? $("optPaper").value : "") || "A4";
   const mm = PAPER_MM[String(paperName).toLowerCase()] || PAPER_MM.a4;
@@ -964,7 +972,7 @@ function setPaperShape(el, ratio) {
 
 function makeThumb(entry, n) {
   const size = entry.pageSizes[n] || entry.pageSizes[1] || [595, 842];
-  const place = placeOnPaper(size[0], size[1], n);
+  const place = placeOnPaper(entry, size[0], size[1], n);
   const chosen = entry.chosen.has(n);
   const dimmed = entry.chosen.size && !chosen;
 
@@ -1002,6 +1010,28 @@ function makeThumb(entry, n) {
   label.className = "thumb-label";
   label.textContent = String(n) + (place.clipped ? " (cut off)" : "");
   card.appendChild(label);
+  return card;
+}
+
+// "All files": the first page of each one, with its name. A tap goes to that file.
+function makeFileThumb(entry) {
+  let card;
+  if (entry.pdf) {
+    card = makeThumb(entry, 1);
+    card.classList.remove("chosen", "dimmed");
+    card.querySelector(".tick").remove();
+  } else { // still on its way, or no preview: an empty sheet
+    card = document.createElement("div");
+    card.className = "thumb";
+    card.innerHTML = '<button type="button" class="paper"></button><div class="thumb-label"></div>';
+    setPaperShape(card.firstChild, 210 / 297);
+  }
+  const paper = card.querySelector(".paper"), label = card.querySelector(".thumb-label");
+  paper.title = "See " + entry.name;
+  paper.setAttribute("aria-label", paper.title);
+  paper.onclick = () => selectFile(entry);
+  label.className = "thumb-label file-name";
+  label.textContent = entry.name;
   return card;
 }
 
@@ -1184,7 +1214,7 @@ function updatePrintButton() {
   button.disabled = !!noPrinter || waiting || !ready.length;
   const noneWorking = printers.length > 0 && printers.every((p) => p.broken);
   button.textContent = noneWorking ? "No printer is working right now" : noPrinter && printers.length > 1
-    ? (pendingFiles.length > 1 && noPrinter.own ? "Choose a printer for " + noPrinter.name : "Choose a printer first")
+    ? (pendingFiles.length > 1 ? "Choose a printer for " + (noPrinter.own ? noPrinter.name : "all files") : "Choose a printer first")
     : waiting ? "Getting it ready..." :
     ready.length > 1 ? "Print " + ready.length + " files" + (prints !== ready.length ? " (" + prints + " prints)" : "") : prints > 1 ? "Print on " + prints + " printers" : "Print";
   // Not when every file is already in the bucket (printing the bucket).
@@ -1211,7 +1241,7 @@ function renderPageView() {
   if (!entry || !entry.pdf || !viewPage) return;
   $("pvTitle").textContent = "Page " + viewPage + " of " + entry.pageCount;
   const size = entry.pageSizes[viewPage] || entry.pageSizes[1] || [595, 842];
-  const place = placeOnPaper(size[0], size[1], viewPage);
+  const place = placeOnPaper(entry, size[0], size[1], viewPage);
   const stage = $("pvStage");
   stage.innerHTML = "";
   const paper = document.createElement("div");
@@ -1575,11 +1605,12 @@ function renderSettingsScope() {
   const entry = activeEntry();
   scope.hidden = pendingFiles.length < 2 || !entry;
   if (scope.hidden) return;
-  const others = pendingFiles.filter((e) => !e.own).length;
-  $("settingsScopeName").textContent = ownScope ? "Only for " + entry.name
-    : others === pendingFiles.length ? "For all " + others + " files"
-    : others ? "For the other " + (others === 1 ? "file" : others + " files") : "Every file has its own settings";
-  $("ownButtons").hidden = !ownScope;
+  const own = pendingFiles.filter((e) => e.own);
+  $("settingsScopeName").textContent = ownScope ? "Settings for " + entry.name + " only"
+    : !own.length ? "Settings for all " + pendingFiles.length + " files"
+    : own.length === pendingFiles.length ? "Every file has its own settings"
+    : "Settings for all files except " + (own.length === 1 ? own[0].name : own.length + " with their own");
+  $("ownReset").hidden = !ownScope || !(ownText(entry) || entry.chosen.size || entry.rangesBad);
 }
 
 // What is switched on under "More settings", so nothing is on unseen while it is closed.
@@ -1597,7 +1628,6 @@ function renderMoreSummary() {
 function renderPrinterChoices() {
   renderPrinterPick();
   renderFileList();
-  renderSettingsScope();
   renderOptions();
   renderSegments();
   renderMoreSummary();
@@ -1864,8 +1894,7 @@ function setupPrintModal() {
   $("printButton").addEventListener("click", submitPrint);
   $("bucketButton").addEventListener("click", addToBucket);
   $("bucketPrint").addEventListener("click", () => openHeldFiles(bucket, true));
-  $("ownDone").onclick = () => backToAllFiles(false);
-  $("ownReset").onclick = () => backToAllFiles(true);
+  $("ownReset").onclick = sameAsOthers;
   const saveFailover = (event) => {
     const entry = settingsEntry();
     if (!entry) return;
@@ -1900,7 +1929,8 @@ async function submitPrint() {
   const ready = pendingFiles.filter((e) => e.status === "ready");
   const unclear = ready.find((e) => e.rangesBad);
   if (unclear) {
-    if (pendingFiles.length > 1) changeOneFile(unclear); // its Pages box is there
+    if (pendingFiles.length > 1) selectFile(unclear); // its Pages box is there
+    $("optRanges").focus();
     box.className = "modal-message error";
     box.textContent = "Check the pages to print" + (ready.length > 1 ? " for " + unclear.name : "") +
       ": use page numbers from 1 to " + (unclear.pageCount || "the last page") + ", like 1-3 or 2,5.";

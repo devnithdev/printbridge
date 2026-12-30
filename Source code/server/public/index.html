@@ -117,11 +117,8 @@
 
         <section class="settings-pane">
           <div class="settings-scope" id="settingsScope" hidden>
-            <span class="settings-scope-name" id="settingsScopeName" tabindex="-1"></span>
-            <span class="own-buttons" id="ownButtons" hidden>
-              <button type="button" class="secondary" id="ownDone">Done</button>
-              <button type="button" class="linklike" id="ownReset">Same as the others</button>
-            </span>
+            <span class="settings-scope-name" id="settingsScopeName" aria-live="polite"></span>
+            <button type="button" class="linklike" id="ownReset" hidden>Make it the same as the others</button>
           </div>
           <div id="printerPick"></div>
           <div class="options-inner" id="options"></div>

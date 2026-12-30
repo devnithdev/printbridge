@@ -421,24 +421,26 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .file-list.long { max-height: 290px; overflow-y: auto; }
 .file-what { flex: 1; min-width: 0; }
 .file-tag { display: block; width: fit-content; margin-top: 3px; padding: 1px 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--accent); color: var(--accent-text); font-size: 12.5px; overflow-wrap: anywhere; }
-.file-chip .change-btn { flex: none; min-height: 40px; font-size: 14px; }
+.file-chip:has(.fname-btn) { padding: 3px 12px; }
+.file-chip.all-files { padding: 9px 12px; font-size: 15px; }
+.file-hint { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.file-list.long .all-files { position: sticky; top: 0; z-index: 1; }
+.thumb-label.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-chip .fname { flex: 1; min-width: 0; word-break: break-word; }
 .file-chip .fsize { color: var(--muted); font-size: 13px; white-space: nowrap; flex: none; }
-.file-chip button:not(.fname-btn):not(.change-btn) {
+.file-chip button:not(.fname-btn) {
   background: transparent; border: none; color: var(--muted);
   font-size: 19px; line-height: 1; padding: 0 4px; cursor: pointer;
   min-width: 40px; min-height: 40px;
 }
-.file-chip button:not(.fname-btn):not(.change-btn):hover { color: var(--bad); background: transparent; }
+.file-chip button:not(.fname-btn):hover { color: var(--bad); background: transparent; }
 
 .printer-pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .printer-pick-head label { margin: 0; }
 .settings-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .settings-scope-name { min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
-.settings-scope-name:focus { outline: none; }
-.own-buttons { display: flex; align-items: center; gap: 14px; font-size: 14px; }
-.own-buttons .linklike { min-height: 40px; }
-.settings-scope[hidden], .own-buttons[hidden] { display: none; }
+.settings-scope .linklike { min-height: 40px; font-size: 14px; }
+.settings-scope[hidden], .settings-scope .linklike[hidden] { display: none; }
 .more-settings { border-top: 1px solid var(--line); margin-top: 4px; }
 .more-settings summary { padding: 13px 0; cursor: pointer; color: var(--accent-text); font-weight: 500; font-size: 15px; }
 .more-in-use { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }

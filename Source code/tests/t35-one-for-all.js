@@ -1,4 +1,4 @@
-// Several files: the settings are chosen once for all of them, "Change" gives one file its own.
+// Several files: the settings are chosen once for all of them, clicking a file gives that one its own.
 // And the What's new pop-up: Sinhala first, a language picked on the device kept, shown once.
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 let n = 0; const ok = (c, m) => { assert(c, m); n++; console.log("  ok -", m); };
@@ -16,14 +16,14 @@ const w = vm.runInNewContext(`
   const blank = { focus() {}, querySelector: () => null }, $ = () => blank;
   const renderPrinterChoices = () => {}, renderFileList = () => {}, renderMoreSummary = () => {};
   let printers = [], pendingFiles = [], chosenPrinterId = null, activeIndex = 0, uploadCounter = 0;
-  ${["defaultEntryOptions", "newEntry", "settingsEntry", "copyShared", "applyShared", "ownText", "leaveOwnScope", "changeOneFile", "backToAllFiles", "settingsChanged",
+  ${["defaultEntryOptions", "newEntry", "settingsEntry", "copyShared", "applyShared", "ownText", "leaveOwnScope", "selectFile", "sameAsOthers", "settingsChanged",
     "activeEntry", "updateEntryOption", "syncDefaultPrinters", "selectedPrinter", "printersFor", "commonAbilities", "clampEntryOptions", "printPlan"].map(take).join("\n")}
   let shared = newEntry({}), ownScope = false;
   ({
     open(list, names) { printers = list; pendingFiles = names.map((name) => newEntry({ name, status: "ready" })); shared = newEntry({}); ownScope = false; activeIndex = 0; chosenPrinterId = null; syncDefaultPrinters(); return pendingFiles; },
     set: (key, value) => updateEntryOption(settingsEntry(), key, value),
     printer(id) { const e = settingsEntry(); e.printerIds = new Set([id]); if (e === shared) chosenPrinterId = id; else e.customPrinters = true; clampEntryOptions(e); if (e === shared) applyShared(); },
-    change: changeOneFile, back: backToAllFiles, tag: ownText,
+    click: selectFile, all: () => selectFile(null), same: sameAsOthers, tag: ownText,
     remove(e) { leaveOwnScope(); pendingFiles.splice(pendingFiles.indexOf(e), 1); activeIndex = 0; },
     now(list) { printers = list; syncDefaultPrinters(); },
     jobs: () => printPlan(pendingFiles, printersFor).map((j) => j.entry.name + ":" + j.printer.id + "x" + j.entry.options.copies).join(),
@@ -35,17 +35,17 @@ ok(w.jobs() === "", "nothing is sent anywhere until a printer is chosen");
 w.printer("c"); w.set("copies", 2); w.set("staple", true);
 ok(w.jobs() === "a:cx2,b:cx2,c:cx2" && c.options.staple, "the printer, 2 copies and the staple space chosen once reach every file");
 
-w.change(b); w.printer("e"); w.set("copies", 3); w.set("color", "color");
+w.click(b); w.printer("e"); w.set("copies", 3); w.set("color", "color");
 ok(w.jobs() === "a:cx2,b:ex3,c:cx2" && a.options.color === "monochrome", "changing one file leaves the others alone");
 ok(w.tag(b) === "Epson, 3 copies, colour" && w.tag(a) === "", "its tag says how it differs");
-w.back(false); w.set("copies", 5); w.printer("h");
+w.all(); w.set("copies", 5); w.printer("h");
 ok(w.jobs() === "a:hx5,b:ex3,c:hx5", "a later choice for all keeps that file's own settings");
-w.change(b); w.back(true); w.set("copies", 1);
-ok(w.jobs() === "a:hx1,b:hx1,c:hx1" && w.tag(b) === "", "\"Same as the others\" brings it back, and it follows them again");
+w.click(b); w.same(); w.all(); w.set("copies", 1);
+ok(w.jobs() === "a:hx1,b:hx1,c:hx1" && w.tag(b) === "", "\"Make it the same as the others\" brings it back, and it follows them again");
 
-w.change(a); w.back(false); w.set("copies", 4);
-ok(w.jobs() === "a:hx4,b:hx4,c:hx4", "Change pressed and nothing changed: the file still follows the others");
-w.change(a); w.set("copies", 9); w.back(false); w.printer("c");
+w.click(a); w.all(); w.set("copies", 4);
+ok(w.jobs() === "a:hx4,b:hx4,c:hx4", "a file only looked at still follows the others");
+w.click(a); w.set("copies", 9); w.all(); w.printer("c");
 ok(w.jobs() === "a:cx9,b:cx4,c:cx4", "a file with only its copies changed still goes to the printer chosen for all");
 w.remove(b);
 ok(w.jobs() === "a:cx9,c:cx4", "leaving a file out keeps the others' settings");
@@ -53,7 +53,7 @@ w.remove(c);
 ok(w.settings() === a && w.jobs() === "a:cx9", "down to one file, its own settings are the ones shown");
 
 [a, b] = w.open([canon, epson, hp], ["a", "b"]);
-w.printer("c"); w.change(b); w.printer("e"); w.back(false);
+w.printer("c"); w.click(b); w.printer("e"); w.all();
 w.now([canon, hp]);
 ok(w.jobs() === "a:cx1", "a file whose own printer is gone isn't sent to another one by itself");
 w.now([Object.assign({}, canon, { broken: true }), epson, hp]);
