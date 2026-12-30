@@ -24,6 +24,13 @@ async function api(url, options) {
   return data;
 }
 
+// Gives up on a request after `ms`: with the Wi-Fi gone, a browser can wait for minutes.
+function timeLimit(ms) {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 function myName() {
   try {
     return localStorage.getItem(NAME_KEY) || "";
@@ -2082,8 +2089,10 @@ async function sendPrints(plan) {
     box.textContent = [...flipNotes.values()].join(" / ");
   };
 
-  const send = (job, opts, byHand, pageRanges, backPages) => api("/api/print", {
+  let noAnswer = false; // then the other files aren't tried one by one, each waiting as long
+  const send = (job, opts, byHand, pageRanges, backPages) => noAnswer ? Promise.reject(new Error("Not sent.")) : api("/api/print", {
     method: "POST",
+    signal: timeLimit(90 * 1000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       uploadId: job.entry.uploadId,
@@ -2094,6 +2103,10 @@ async function sendPrints(plan) {
       backPages,
       keepHeld: job.last ? undefined : "true", // the next printer still needs the file
     }),
+  }).catch((err) => {
+    if (err.name !== "AbortError" && err.name !== "TypeError") throw err; // the website's own answer
+    noAnswer = true;
+    throw new Error("The printing page didn't answer. It may still print: check the queue before printing it again.");
   });
 
   const several = jobs.some((j) => j.printer.id !== jobs[0].printer.id);
@@ -2295,7 +2308,7 @@ async function waitForFlip(id, onTurn) {
   while (Date.now() - started < 75 * 60 * 1000) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     let response = null;
-    try { response = await fetch("/api/flips/" + id); } catch (err) { continue; }
+    try { response = await fetch("/api/flips/" + id, { signal: timeLimit(20 * 1000) }); } catch (err) { continue; }
     if (response.status === 404) return { state: "lost" };
     const flip = response.ok ? await response.json().catch(() => null) : null;
     if (!flip) continue;

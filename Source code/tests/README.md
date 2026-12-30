@@ -39,6 +39,7 @@ websites (`fake-web.js`) on spare ports, so nothing else needs to be running.
     node t33-printer-turns.js  printouts wait their turn on the same printer, run independently on different printers and recover from a timeout or a cleared queue
     node t34-really-printed.js "Printed" only once a printout has left the printer's queue; one waiting its turn through a dropped connection still prints
     node t35-one-for-all.js    several files: settings chosen once reach every file, one file can have its own; the What's new pop-up opens in Sinhala
+    node t36-audit.js           weak Wi-Fi: printouts and downloads are tried again and the print window never sticks; leftovers on the drop page, 70 files at once, a nearly full disk, the Mac sleep times
 
 These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
 the installer) are covered by manual checks on Windows and Mac.

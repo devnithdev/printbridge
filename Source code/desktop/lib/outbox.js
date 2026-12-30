@@ -231,6 +231,10 @@ function timeLabel() {
   return two(d.getHours()) + "." + two(d.getMinutes());
 }
 
+// How long a printout waits for the website, from when it was printed. Wi-Fi often
+// drops for a minute; nothing prints until someone presses Print, so waiting is safe.
+const GIVE_UP_MS = 2 * 60 * 1000;
+
 async function send(item, log) {
   const file = item.file;
   for (let i = 0; i < 50 && !looksComplete(file); i++) await wait(400);
@@ -246,8 +250,10 @@ async function send(item, log) {
 
   const body = fs.readFileSync(file);
   let answer = null; // the last answer from a website that did answer
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    const base = await findWebsite(attempt > 1);
+  const giveUpAt = (item.at || Date.now()) + GIVE_UP_MS;
+  for (let attempt = 1; attempt <= 3 || (!answer && Date.now() < giveUpAt); attempt++) {
+    // Knocking on every door of the network only twice; after that, just asking.
+    const base = await findWebsite(attempt > 1, { tcp: attempt <= 3 });
     if (base) {
       const r = await request("POST", base + "/api/uploads/printout?name=" + encodeURIComponent(name), body, 60000,
         { "Content-Type": "application/pdf" });
@@ -398,7 +404,7 @@ function start() {
   // Printouts left from before a restart are handled first.
   let busy = false;
   const leftovers = fs.readdirSync(P.OUTBOX_DIR).filter((n) => /^taken-\d+\.pdf$/.test(n)).map((n) => path.join(P.OUTBOX_DIR, n));
-  const queue = leftovers.map((file) => ({ file, name: Promise.resolve("") }));
+  const queue = leftovers.map((file) => ({ file, name: Promise.resolve(""), at: Date.now() }));
   let naming = null; // the name of the printout being written right now
 
   const tick = async () => {
@@ -407,7 +413,7 @@ function start() {
       if (!naming) naming = vprinter.currentJobName().catch(() => "");
       const taken = grab();
       if (taken) {
-        queue.push({ file: taken, name: naming });
+        queue.push({ file: taken, name: naming, at: Date.now() });
         naming = null;
       }
     } else if (naming) {

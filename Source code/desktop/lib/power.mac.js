@@ -71,6 +71,11 @@ async function save() {
   }
   const r = await run("pmset", ["-g", "custom"]);
   const before = parseCustom(r.stdout);
+  if (!Object.keys(before.c).length && !Object.keys(before.b).length) {
+    // Nothing could be read: noting that would mean "put back nothing" for ever after.
+    console.log("Couldn't read this computer's power settings, so they were not noted; they will be tried again next time.");
+    return;
+  }
   before.disablesleep = await currentDisablesleep();
   P.ensureDirs();
   fs.writeFileSync(FILE, JSON.stringify(before, null, 2));
@@ -93,6 +98,12 @@ async function apply(choices) {
   if (keepAwake) {
     const r = await run("pmset", ["-a", "sleep", "0", "disksleep", "0"]);
     if (!r.ok) messages.push("Couldn't turn off this computer's own sleep timer (" + (r.stderr || r.stdout || "pmset didn't run").trim().slice(0, 200) + ").");
+  } else {
+    // Unticked after an earlier install ticked it: the sleep times from before go back.
+    const before = P.readJson(FILE) || {};
+    for (const [flag, block] of [["-c", before.c], ["-b", before.b]]) {
+      for (const key of ["sleep", "disksleep"]) if (block && block[key] != null) await run("pmset", [flag, key, String(block[key])]);
+    }
   }
 
   // disablesleep is the one pmset setting that also blocks sleep-on-lid-

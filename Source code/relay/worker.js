@@ -216,19 +216,23 @@ async function officeApi(req, env, url) {
     if (url.searchParams.get("alive") === "1") await env.PB.put("seen", String(Date.now()));
     const ids = await queue(env);
     // Once in a while the office also asks for every job key, in case two
-    // senders at the same moment overwrote each other's queue entry.
-    if (url.searchParams.get("full") === "1") {
+    // senders at the same moment overwrote each other's queue entry. Entries whose
+    // job is gone go last then, and are cleared: 50 of them would hide every new job.
+    const full = url.searchParams.get("full") === "1";
+    if (full) {
       const listed = await env.PB.list({ prefix: "job:" });
-      for (const k of listed.keys) {
-        const id = k.name.slice(4);
-        if (!ids.includes(id)) ids.push(id);
-      }
+      const live = new Set(listed.keys.map((k) => k.name.slice(4)));
+      for (const id of live) if (!ids.includes(id)) ids.push(id);
+      ids.sort((a, b) => live.has(b) - live.has(a));
     }
     const jobs = [];
+    const gone = [];
     for (const id of ids.slice(0, 50)) {
       const j = await getJson(env, "job:" + id);
       if (j) jobs.push(j);
+      else gone.push(id);
     }
+    if (full && gone.length) await removeFromQueue(env, gone);
     return json({ jobs });
   }
 

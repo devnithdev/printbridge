@@ -25,7 +25,7 @@ function pause(ms) {
 function writeAndFlush(file, text) {
   const fd = fs.openSync(file, "w");
   try {
-    fs.writeSync(fd, text);
+    fs.writeFileSync(fd, text); // all of it: writeSync may stop part-way on a full disk
     try { fs.fsyncSync(fd); } catch (err) { /* some drives can't; the rename below still helps */ }
   } finally {
     fs.closeSync(fd);

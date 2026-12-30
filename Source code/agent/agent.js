@@ -822,7 +822,20 @@ async function checkHealth() {
 // the Windows .exe has to be built on an older one (Node 16, see desktop/build.sh), so
 // relying on fetch would break there even though it works fine when run
 // with a modern `node agent.js` on macOS.
-function downloadFile(fileUrl, jobId) {
+async function downloadFile(fileUrl, jobId) {
+  // Nothing has printed yet, so a short Wi-Fi drop is simply tried again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await downloadOnce(fileUrl, jobId);
+    } catch (err) {
+      if (attempt >= 3 || err.refused) throw err;
+      console.log("  download failed (" + err.message + "), trying again");
+      await sleep(attempt * 3000);
+    }
+  }
+}
+
+function downloadOnce(fileUrl, jobId) {
   return new Promise((resolve, reject) => {
     const fullUrl = HTTP_BASE + fileUrl;
     const client = fullUrl.startsWith("https:") ? https : http;
@@ -833,7 +846,9 @@ function downloadFile(fileUrl, jobId) {
       (response) => {
         if (response.statusCode < 200 || response.statusCode >= 300) {
           response.resume(); // drain it so the socket can close cleanly
-          reject(new Error("Download failed with status " + response.statusCode));
+          const refusal = new Error("Download failed with status " + response.statusCode);
+          refusal.refused = response.statusCode >= 400 && response.statusCode < 500; // gone or not allowed: asking again won't help
+          reject(refusal);
           return;
         }
 
@@ -842,7 +857,10 @@ function downloadFile(fileUrl, jobId) {
         response.on("end", () => {
           try {
             const filePath = path.join(DOWNLOAD_DIR, jobId + ".pdf");
-            fs.writeFileSync(filePath, Buffer.concat(chunks));
+            const data = Buffer.concat(chunks);
+            const size = parseInt(response.headers["content-length"], 10);
+            if (size >= 0 && data.length !== size) throw new Error("the download was cut short");
+            fs.writeFileSync(filePath, data);
             resolve(filePath);
           } catch (err) {
             reject(err);

@@ -288,6 +288,12 @@ app.post("/api/uploads", upload.single("file"), handleAsync(async (req, res) => 
     res.status(400).json({ error: err.message });
     return;
   }
+  // Asked again: others may have arrived while this one was being prepared.
+  if (held.count() >= held.MAX_HELD) {
+    fs.unlink(storedPath, () => {});
+    res.status(429).json({ error: "Too many files are waiting to be printed. Try again in a few minutes." });
+    return;
+  }
   let size = req.file.size;
   try { size = fs.statSync(storedPath).size; } catch (err) { /* keep the upload size */ }
   const entry = held.create({ storedPath, originalName: req.file.originalname, size, source: "page" });

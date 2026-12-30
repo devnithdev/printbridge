@@ -46,7 +46,13 @@ jobs:
         working-directory: Source code/tests
         run: |
           node t1-durable.js
+          node t2-find.js
           node t3-store.js
+          node t4-agent.js
+          node t5-supervisor.js
+          node t6-client.js
+          node t8-refresh.js
+          node t9-takeover.js
           node t10-updates.js
           node t11-fixip.js
           node t12-remote.js
@@ -73,6 +79,7 @@ jobs:
           node t33-printer-turns.js
           node t34-really-printed.js
           node t35-one-for-all.js
+          node t36-audit.js
 
   windows:
     name: Windows installer
