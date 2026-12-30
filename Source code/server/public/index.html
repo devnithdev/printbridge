@@ -116,26 +116,22 @@
         </section>
 
         <section class="settings-pane">
-          <div id="printerPick"></div>
-          <div class="other-printer" id="failoverLine">
-            <div class="checkline" id="sameKindLine">
-              <input id="failover" type="checkbox">
-              <label for="failover" id="failoverLabel">If this printer is off or fails, print on another one of the same kind</label>
-            </div>
-            <div class="checkline other-kind" id="otherKindLine" hidden>
-              <input id="otherKind" type="checkbox">
-              <label for="otherKind" id="otherKindLabel">A laser printer is fine too</label>
-            </div>
+          <div class="settings-scope" id="settingsScope" hidden>
+            <span class="settings-scope-name" id="settingsScopeName" tabindex="-1"></span>
+            <span class="own-buttons" id="ownButtons" hidden>
+              <button type="button" class="secondary" id="ownDone">Done</button>
+              <button type="button" class="linklike" id="ownReset">Same as the others</button>
+            </span>
           </div>
-
-          <div class="settings-scope" id="settingsScope" hidden></div>
-
-          <div class="layout-opts" id="layoutOpts">
-            <div class="field">
-              <label for="optRanges" id="optRangesLabel">Pages</label>
-              <input id="optRanges" type="text" placeholder="All pages" autocomplete="off">
-              <div class="field-note" id="rangesNote"></div>
-            </div>
+          <div id="printerPick"></div>
+          <div class="options-inner" id="options"></div>
+          <div class="field" id="rangesField">
+            <label for="optRanges">Pages</label>
+            <input id="optRanges" type="text" placeholder="All pages" autocomplete="off">
+            <div class="field-note" id="rangesNote"></div>
+          </div>
+          <details class="more-settings" id="moreSettings">
+            <summary>More settings <span class="more-in-use" id="moreInUse"></span></summary>
             <div class="field">
               <label id="orientationLabel">Orientation</label>
               <div class="seg" id="segOrientation" role="group" aria-labelledby="orientationLabel">
@@ -162,9 +158,17 @@
               </div>
               <div class="field-note">Makes the pages a little smaller. Only for jobs of more than one sheet.</div>
             </div>
-          </div>
-
-          <div class="options-inner" id="options"></div>
+            <div class="other-printer" id="failoverLine">
+              <div class="checkline" id="sameKindLine">
+                <input id="failover" type="checkbox">
+                <label for="failover" id="failoverLabel">If this printer is off or fails, print on another one of the same kind</label>
+              </div>
+              <div class="checkline other-kind" id="otherKindLine" hidden>
+                <input id="otherKind" type="checkbox">
+                <label for="otherKind" id="otherKindLabel">A laser printer is fine too</label>
+              </div>
+            </div>
+          </details>
         </section>
       </div>
 
@@ -197,12 +201,12 @@
     <div class="modal whatsnew-box" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
       <div class="modal-body">
         <div class="whatsnew-langs" role="group" aria-label="Language">
-          <button type="button" class="secondary" data-lang="en">English</button>
           <button type="button" class="secondary" data-lang="si">සිංහල</button>
           <button type="button" class="secondary" data-lang="ta">தமிழ்</button>
+          <button type="button" class="secondary" data-lang="en">English</button>
         </div>
         <h2 id="whatsNewTitle">What's new</h2>
-        <ul class="whatsnew-list" id="whatsNewList"></ul>
+        <ul class="whatsnew-cards" id="whatsNewList"></ul>
         <button class="big-print" id="whatsNewOk" type="button">Got it</button>
       </div>
     </div>

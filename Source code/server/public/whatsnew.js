@@ -2,8 +2,38 @@
 // new version. Every release needs an entry here, in all three languages
 // (publish-update.js refuses to publish without one). Written by hand, not by
 // Google Translate, so the pop-up is marked "notranslate".
-// Newest first. Keep it to 2-4 short lines a person reads in ten seconds.
+// Newest first. At most 3 items, each [picture, about five bold words, one short line];
+// the pictures are in WHATS_NEW_ICONS. "si" is everyday Sinhala mixed with English words.
 var WHATS_NEW = {
+  "4.2.37": {
+    en: {
+      title: "Printing many files is easier",
+      items: [
+        ["files", "Choose once for all files", "Printer, copies and sides now apply to every file."],
+        ["change", "One file different?", "Press Change next to it."],
+        ["simple", "A simpler screen", "Rarely used options are under More settings."],
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "Files ගොඩක් print කරන එක දැන් ලේසියි",
+      items: [
+        ["files", "එක පාරක් තෝරන්න, files ඔක්කොටම", "Printer එක, copies ගාණ සහ sides දැන් හැම file එකකටම වැටෙනවා."],
+        ["change", "එක file එකක් විතරක් වෙනස් ද?", "ඒක ළඟ තියෙන Change ඔබන්න."],
+        ["simple", "Screen එක දැන් සරලයි", "අඩුවෙන් පාවිච්චි වෙන දේවල් More settings යටතේ තියෙනවා."],
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "பல கோப்புகளை அச்சிடுவது இப்போது எளிது",
+      items: [
+        ["files", "எல்லா கோப்புகளுக்கும் ஒரே முறை தேர்வு", "பிரிண்டர், நகல்கள், பக்கங்கள் எல்லா கோப்புகளுக்கும் பொருந்தும்."],
+        ["change", "ஒரு கோப்பு மட்டும் வேறா?", "அதன் அருகில் உள்ள Change-ஐ அழுத்துங்கள்."],
+        ["simple", "திரை இப்போது எளிமையானது", "அரிதாகப் பயன்படும் அமைப்புகள் More settings-இல் உள்ளன."],
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.36": {
     en: {
       title: "What's new in PrintBridge",
@@ -556,6 +586,14 @@ var WHATS_NEW = {
   },
 };
 
+var WHATS_NEW_ICONS = {
+  files: '<path d="M8 7V3h9l4 4v10h-4"/><path d="M3 7h9l4 4v10H3z"/><path d="m6.5 15 2 2 4-4"/>',
+  change: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+  simple: '<path d="M4 6h16M4 12h16M4 18h9"/>',
+  printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  fixed: '<path d="m4 12 5 5L20 6"/>',
+};
+
 // Shows the notes for this version once per device. First-time visitors
 // skip it (everything is new to them) but are marked as having seen it.
 function showWhatsNew(version, force) {
@@ -567,8 +605,9 @@ function showWhatsNew(version, force) {
   try { localStorage.setItem(SEEN, version); } catch (e) {}
   if (!notes || (firstVisit && !force)) return;
 
-  var lang = "en";
-  try { lang = localStorage.getItem("printbridge-language") || "en"; } catch (e) {}
+  // Sinhala, unless another language was picked on this device.
+  var lang = "si";
+  try { lang = localStorage.getItem("printbridge-language") || "si"; } catch (e) {}
   if (!notes[lang]) lang = "en";
 
   var modal = document.getElementById("whatsNewModal");
@@ -577,7 +616,19 @@ function showWhatsNew(version, force) {
     document.getElementById("whatsNewTitle").textContent = n.title;
     var list = document.getElementById("whatsNewList");
     list.innerHTML = "";
-    n.items.forEach(function (text) { var li = document.createElement("li"); li.textContent = text; list.appendChild(li); });
+    n.items.forEach(function (item) {
+      if (typeof item === "string") item = ["fixed", "", item]; // releases before 4.2.37
+      var li = document.createElement("li"), icon = document.createElement("span"), words = document.createElement("span"), bold = document.createElement("b");
+      icon.className = "whatsnew-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (WHATS_NEW_ICONS[item[0]] || WHATS_NEW_ICONS.fixed) + "</svg>";
+      bold.textContent = item[1];
+      if (item[1]) words.appendChild(bold);
+      words.appendChild(document.createTextNode(item[2]));
+      li.appendChild(icon); li.appendChild(words);
+      list.appendChild(li);
+    });
+    document.getElementById("whatsNewModal").querySelector(".modal").setAttribute("lang", lang);
     document.getElementById("whatsNewOk").textContent = n.ok;
     Array.prototype.forEach.call(modal.querySelectorAll("[data-lang]"), function (b) {
       b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang));

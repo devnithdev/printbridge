@@ -38,6 +38,7 @@ websites (`fake-web.js`) on spare ports, so nothing else needs to be running.
     node t32-lost-and-stuck.js  a job sent into a dead connection is sent again; a Mac's stuck printouts keep their age over a restart; an update that failed is undone even if one step can't start
     node t33-printer-turns.js  printouts wait their turn on the same printer, run independently on different printers and recover from a timeout or a cleared queue
     node t34-really-printed.js "Printed" only once a printout has left the printer's queue; one waiting its turn through a dropped connection still prints
+    node t35-one-for-all.js    several files: settings chosen once reach every file, one file can have its own; the What's new pop-up opens in Sinhala
 
 These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
 the installer) are covered by manual checks on Windows and Mac.

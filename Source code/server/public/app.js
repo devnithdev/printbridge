@@ -419,6 +419,7 @@ function newEntry(fields) {
     chosen: new Set(),     // empty = every page
     printerIds: new Set(), // the printer this file goes to
     customPrinters: false, // user chose a printer for this file specifically
+    own: false,            // several files: this one has its own settings ("Change")
     tryOtherPrinter: "false",
     options: defaultEntryOptions(),
     pictures: new Map(),   // "page@width" -> address of the rendered picture
@@ -426,11 +427,95 @@ function newEntry(fields) {
   }, fields);
 }
 
+// With several files the settings are chosen once, here, and copied to every file
+// that has none of its own. "Change" on a file shows that file's settings instead.
+let shared = newEntry({});
+let ownScope = false; // the settings on the right are for the file being shown only
+
+function settingsEntry() {
+  return pendingFiles.length > 1 && !ownScope ? shared : activeEntry();
+}
+
+function copyShared(entry) {
+  entry.own = false;
+  entry.customPrinters = false;
+  entry.printerIds = new Set(shared.printerIds);
+  entry.options = Object.assign({}, shared.options);
+  entry.tryOtherPrinter = shared.tryOtherPrinter;
+}
+
+function applyShared() {
+  for (const e of pendingFiles) {
+    if (!e.own) copyShared(e);
+    else if (!e.customPrinters) { // its own copies, say, but no printer of its own
+      e.printerIds = new Set(shared.printerIds);
+      clampEntryOptions(e);
+    }
+  }
+}
+
+// How a file differs from the shared settings, in a few words ("" when it doesn't).
+function ownText(entry) {
+  const a = entry.options, b = shared.options, words = [];
+  const mine = printersFor(entry)[0], theirs = printersFor(shared)[0];
+  if (mine && mine !== theirs) words.push(mine.label || mine.name);
+  if (a.copies !== b.copies) words.push(a.copies + (a.copies === 1 ? " copy" : " copies"));
+  if (a.sides !== b.sides) words.push(a.sides === "one-sided" ? "one side" : "both sides");
+  if (a.color !== b.color) words.push(a.color === "color" ? "colour" : "black & white");
+  if (a.paper && b.paper && a.paper !== b.paper) words.push(a.paper);
+  if (a.orientation !== b.orientation) words.push(a.orientation === "auto" ? "automatic orientation" : a.orientation);
+  if (a.scaling !== b.scaling) words.push(a.scaling === "actual" ? "actual size" : "fit to page");
+  if (a.staple !== b.staple) words.push(a.staple ? "staple space" : "no staple space");
+  if (a.margin !== b.margin) words.push(a.margin ? "2 cm left space" : "no left space");
+  if (entry.tryOtherPrinter !== shared.tryOtherPrinter) words.push(entry.tryOtherPrinter === "false" ? "no backup printer" : "backup printer");
+  return words.join(", ");
+}
+
+// Leaving a file's own settings: one left the same as the rest goes on following them.
+function leaveOwnScope() {
+  const entry = activeEntry();
+  if (ownScope && entry && entry.own && !ownText(entry) && printersFor(entry)[0] === printersFor(shared)[0]) copyShared(entry);
+  ownScope = false;
+}
+
+function changeOneFile(entry) {
+  leaveOwnScope();
+  activeIndex = pendingFiles.indexOf(entry);
+  entry.own = true;
+  ownScope = true;
+  renderPrinterChoices();
+  $("settingsScopeName").focus(); // on a phone this also scrolls down to it
+}
+
+function backToAllFiles(sameAsOthers) {
+  const entry = activeEntry();
+  if (sameAsOthers && entry) {
+    copyShared(entry);
+    entry.chosen.clear();
+    entry.rangesBad = false;
+    $("printMessage").textContent = "";
+  }
+  leaveOwnScope();
+  renderPrinterChoices();
+  const button = $("fileList").querySelector(".file-chip.active .change-btn");
+  if (button) button.focus();
+}
+
+// After a setting changed: pass it on, and keep the tags on the left in step.
+function settingsChanged(entry) {
+  if (entry === shared) applyShared();
+  renderFileList();
+  renderMoreSummary();
+}
+
 let modalEpoch = 0;
 
 async function showPrintModal(message) {
   const epoch = modalEpoch;
   activeIndex = 0;
+  shared = newEntry({});
+  ownScope = false;
+  $("moreSettings").open = false;
   $("printMessage").className = "modal-message" + (message ? " warn" : "");
   $("printMessage").textContent = message || "";
   if (!printers.length) {
@@ -665,41 +750,55 @@ function renderPrintModal() {
 function renderFileList() {
   $("printModalTitle").textContent = pendingFiles.length > 1 ? "Print these " + pendingFiles.length + " files?" : "Print this?";
   const box = $("fileList");
+  const scrolled = box.scrollTop;
   box.innerHTML = "";
-  const usablePrinters = printers.filter((p) => !p.broken);
-  const showDropdown = pendingFiles.length > 1 && usablePrinters.length > 1;
-
-  if (showDropdown) {
-    box.appendChild(allFilesPrinterBar(usablePrinters));
-  }
+  const many = pendingFiles.length > 1;
+  box.classList.toggle("long", pendingFiles.length > 6);
 
   pendingFiles.forEach((entry, index) => {
     const row = document.createElement("div");
-    row.className = "file-chip stacked" + (index === activeIndex && pendingFiles.length > 1 ? " active" : "") +
+    row.className = "file-chip" + (many && index === activeIndex ? " active" : "") +
       (entry.status === "error" ? " failed" : "");
-    const select = () => { activeIndex = index; renderPrinterChoices(); };
-    if (pendingFiles.length > 1) row.onclick = select; // a click anywhere on the row; the name is the keyboard way in
+    const select = () => { leaveOwnScope(); activeIndex = index; renderPrinterChoices(); };
+    if (many) row.onclick = select; // a click anywhere on the row; the name is the keyboard way in
 
-    const top = document.createElement("div");
-    top.className = "file-chip-main";
-
-    const name = document.createElement(pendingFiles.length > 1 ? "button" : "span");
-    name.className = "fname" + (pendingFiles.length > 1 ? " fname-btn" : "");
+    const what = document.createElement("div");
+    what.className = "file-what";
+    const name = document.createElement(many ? "button" : "span");
+    name.className = "fname" + (many ? " fname-btn" : "");
     name.textContent = entry.name;
-    if (pendingFiles.length > 1) {
+    if (many) {
       name.type = "button";
       name.title = "Show this file";
       name.setAttribute("aria-pressed", index === activeIndex ? "true" : "false");
     }
-    top.appendChild(name);
+    what.appendChild(name);
+    const pages = rangesText(entry.chosen);
+    const differs = many ? [entry.own ? ownText(entry) : "", entry.rangesBad ? "check the pages" : pages ? "pages " + pages : ""].filter(Boolean).join(", ") : "";
+    if (differs) {
+      const tag = document.createElement("span");
+      tag.className = "file-tag";
+      tag.textContent = differs;
+      what.appendChild(tag);
+    }
+    row.appendChild(what);
 
     const size = document.createElement("span");
     size.className = "fsize";
     size.textContent = entryStatusText(entry);
     entry.sizeEl = size;
-    top.appendChild(size);
+    row.appendChild(size);
 
-    if (pendingFiles.length > 1) {
+    if (many) {
+      if (entry.status !== "error") {
+        const change = document.createElement("button");
+        change.type = "button";
+        change.className = "linklike change-btn";
+        change.textContent = "Change";
+        change.setAttribute("aria-label", "Change settings for " + entry.name);
+        change.onclick = (event) => { event.stopPropagation(); changeOneFile(entry); };
+        row.appendChild(change);
+      }
       const remove = document.createElement("button");
       remove.type = "button";
       remove.innerHTML = "&times;";
@@ -707,6 +806,7 @@ function renderFileList() {
       remove.setAttribute("aria-label", "Leave out " + entry.name);
       remove.onclick = (event) => {
         event.stopPropagation();
+        leaveOwnScope();
         const [gone] = pendingFiles.splice(index, 1);
         discardEntry(gone);
         if (!pendingFiles.length) { closePrintModal(); return; }
@@ -714,105 +814,31 @@ function renderFileList() {
         else activeIndex = Math.min(activeIndex, pendingFiles.length - 1);
         renderPrinterChoices();
       };
-      top.appendChild(remove);
-    }
-
-    row.appendChild(top);
-
-    if (showDropdown) {
-      const pickRow = document.createElement("div");
-      pickRow.className = "file-printer-row";
-      const lbl = document.createElement("span");
-      lbl.className = "file-printer-label";
-      lbl.textContent = "Printer";
-      pickRow.appendChild(lbl);
-      pickRow.appendChild(filePrinterSelect(entry, index, usablePrinters));
-      row.appendChild(pickRow);
+      row.appendChild(remove);
     }
 
     box.appendChild(row);
   });
+  box.scrollTop = scrolled;
 }
 
-// One quick picker at the top of the file list to send every file to the same printer.
-function allFilesPrinterBar(usablePrinters) {
-  const wrap = document.createElement("div");
-  wrap.className = "all-files-printer";
-  const lbl = document.createElement("label");
-  lbl.htmlFor = "allFilesPrinter";
-  lbl.textContent = "All files";
-  const select = document.createElement("select");
-  select.id = "allFilesPrinter";
-  const chosenIds = pendingFiles.map((e) => {
-    const p = printersFor(e);
-    return p.length === 1 ? p[0].id : "";
-  });
-  const unique = new Set(chosenIds.filter(Boolean));
-  const allHaveOne = chosenIds.every(Boolean) && unique.size === 1;
-  const sharedId = allHaveOne ? chosenIds[0] : "";
-
-  if (!allHaveOne) {
-    const ph = document.createElement("option");
-    ph.value = "";
-    ph.textContent = unique.size > 1 ? "Different printers (pick to use one for all)" : "Choose one printer for all...";
-    ph.selected = true;
-    select.appendChild(ph);
-  }
-  for (const printer of usablePrinters) {
-    const opt = document.createElement("option");
-    opt.value = printer.id;
-    opt.textContent = printer.label || printer.name;
-    if (sharedId === printer.id) opt.selected = true;
-    select.appendChild(opt);
-  }
+// Several files and several printers: one list to choose from, for all files or for one.
+function printerSelect(entry, usable) {
+  const chosen = printersFor(entry)[0];
+  const pairs = usable.map((p) => [p.id, (p.label || p.name) + (!p.online ? " - off right now, it will wait" : p.problem ? " - " + p.problem : "")]);
+  if (!chosen) pairs.unshift(["", "Choose a printer..."]);
+  const select = selectEl("optPrinter", pairs, chosen ? chosen.id : "");
   select.onchange = () => {
-    const val = select.value;
-    if (!val) return;
-    chosenPrinterId = val;
-    for (const e of pendingFiles) {
-      e.printerIds = new Set([val]);
-      e.customPrinters = false;
-      clampEntryOptions(e);
-    }
-    renderPrinterChoices();
-  };
-  wrap.appendChild(lbl);
-  wrap.appendChild(select);
-  return wrap;
-}
-
-// Compact dropdown on each file row when there are several files and printers.
-function filePrinterSelect(entry, index, usablePrinters) {
-  const chosen = printersFor(entry);
-  const select = document.createElement("select");
-  select.className = "file-printer";
-  select.setAttribute("aria-label", "Printer for " + entry.name);
-  if (!chosen.length) {
-    const blank = document.createElement("option");
-    blank.value = "";
-    blank.textContent = "Choose printer...";
-    blank.selected = true;
-    select.appendChild(blank);
-  }
-  for (const printer of usablePrinters) {
-    const opt = document.createElement("option");
-    opt.value = printer.id;
-    opt.textContent = printer.label || printer.name;
-    if (chosen.length === 1 && chosen[0].id === printer.id) opt.selected = true;
-    select.appendChild(opt);
-  }
-  select.onclick = (event) => event.stopPropagation();
-  select.onchange = (event) => {
-    event.stopPropagation();
-    const val = select.value;
-    if (!val) return;
-    entry.printerIds = new Set([val]);
-    entry.customPrinters = true;
+    if (!select.value) return;
+    entry.printerIds = new Set([select.value]);
+    if (entry === shared) chosenPrinterId = select.value;
+    else entry.customPrinters = true;
     clampEntryOptions(entry);
-    activeIndex = index;
+    if (entry === shared) applyShared();
     renderPrinterChoices();
+    $("optPrinter").focus();
   };
-  return select;
+  return field("Printer", select);
 }
 
 function activeEntry() {
@@ -1074,8 +1100,6 @@ function renderRangesField() {
   const entry = activeEntry();
   const input = $("optRanges");
   const note = $("rangesNote");
-  $("optRangesLabel").textContent =
-    pendingFiles.length > 1 && entry ? "Pages of " + entry.name : "Pages";
   // Something typed that can't be understood stays as typed, with its
   // warning, rather than quietly turning back into the last good choice -
   // that choice could be just the first page of what was being typed
@@ -1117,7 +1141,7 @@ function onRangesTyped() {
 }
 
 function renderSegments() {
-  const opts = entryLayout(activeEntry());
+  const opts = entryLayout(settingsEntry());
   $("optStaple").checked = !!opts.staple;
   $("optMargin").checked = !!opts.margin;
   for (const [id, key] of [["segOrientation", "orientation"], ["segScaling", "scaling"]]) {
@@ -1132,9 +1156,8 @@ function renderSegments() {
 function setupSegments() {
   for (const [id, key] of [["optStaple", "staple"], ["optMargin", "margin"]]) {
     $(id).addEventListener("change", () => {
-      const entry = activeEntry();
+      const entry = settingsEntry();
       if (entry) updateEntryOption(entry, key, $(id).checked);
-      renderSettingsScope();
       renderPreview();
       if (viewPage) renderPageView();
     });
@@ -1142,10 +1165,9 @@ function setupSegments() {
   for (const [id, key] of [["segOrientation", "orientation"], ["segScaling", "scaling"]]) {
     for (const button of $(id).querySelectorAll("button")) {
       button.addEventListener("click", () => {
-        const entry = activeEntry();
+        const entry = settingsEntry();
         if (entry) updateEntryOption(entry, key, button.dataset.value);
         renderSegments();
-        renderSettingsScope();
         renderPreview();
         if (viewPage) renderPageView();
       });
@@ -1157,12 +1179,12 @@ function updatePrintButton() {
   const button = $("printButton");
   const ready = pendingFiles.filter((e) => e.status === "ready");
   const waiting = pendingFiles.some((e) => e.status === "uploading" || e.status === "preparing");
-  const noPrinter = ready.some((e) => !printersFor(e).length);
+  const noPrinter = ready.find((e) => !printersFor(e).length);
   const prints = printPlan(ready, printersFor).length;
-  button.disabled = noPrinter || waiting || !ready.length;
+  button.disabled = !!noPrinter || waiting || !ready.length;
   const noneWorking = printers.length > 0 && printers.every((p) => p.broken);
   button.textContent = noneWorking ? "No printer is working right now" : noPrinter && printers.length > 1
-    ? (isPerFileMode() ? "Choose a printer for each file" : "Choose a printer first")
+    ? (pendingFiles.length > 1 && noPrinter.own ? "Choose a printer for " + noPrinter.name : "Choose a printer first")
     : waiting ? "Getting it ready..." :
     ready.length > 1 ? "Print " + ready.length + " files" + (prints !== ready.length ? " (" + prints + " prints)" : "") : prints > 1 ? "Print on " + prints + " printers" : "Print";
   // Not when every file is already in the bucket (printing the bucket).
@@ -1250,7 +1272,7 @@ function syncDefaultPrinters() {
   if (!chosenPrinterId || !usable.some((p) => p.id === chosenPrinterId)) {
     chosenPrinterId = usable.length === 1 ? usable[0].id : null;
   }
-  for (const e of pendingFiles) {
+  for (const e of [shared, ...pendingFiles]) {
     for (const id of [...e.printerIds]) {
       if (!printers.some((p) => p.id === id)) e.printerIds.delete(id);
     }
@@ -1261,21 +1283,15 @@ function syncDefaultPrinters() {
   }
 }
 
-function isPerFileMode() {
-  if (pendingFiles.length < 2) return false;
-  const keys = new Set(pendingFiles.map((e) => printersFor(e).map((p) => p.id).sort().join(",")));
-  return keys.size > 1;
-}
-
 function updateEntryOption(entry, key, value) {
   entry.options[key] = value;
   clampEntryOptions(entry);
+  settingsChanged(entry);
 }
 
 function renderPrinterPick() {
   const box = $("printerPick");
   box.innerHTML = "";
-  box.hidden = false;
 
   // Every printer, off ones too: a printer that goes off for a moment must
   // not drop out of the list and leave the job pointed at a different one.
@@ -1297,10 +1313,8 @@ function renderPrinterPick() {
   const usable = list.filter((p) => !p.broken);
   syncDefaultPrinters();
 
-  // With 2+ files and 2+ working printers, printers are picked on the file list
-  // on the left, leaving the right side strictly for print settings.
   if (pendingFiles.length > 1 && usable.length > 1) {
-    box.hidden = true;
+    box.appendChild(printerSelect(settingsEntry(), usable));
     renderFailoverLine();
     updatePrintButton();
     return;
@@ -1353,7 +1367,7 @@ function renderPrinterPick() {
     option.onclick = () => {
       if (printer.broken) return;
       chosenPrinterId = printer.id;
-      for (const e of pendingFiles) {
+      for (const e of [shared, ...pendingFiles]) {
         e.printerIds = new Set([printer.id]);
         e.customPrinters = false;
         clampEntryOptions(e);
@@ -1373,7 +1387,7 @@ function renderPrinterPick() {
 // tick box); dot matrix and receipt printers only for their own kind.
 const OFFICE_SWAP = { inkjet: "laser", laser: "inkjet" };
 function renderFailoverLine() {
-  const entry = activeEntry();
+  const entry = settingsEntry();
   const activePrinters = entry ? printersFor(entry) : (selectedPrinter() ? [selectedPrinter()] : []);
   if (activePrinters.length !== 1) { $("failoverLine").hidden = true; return; } // a fall-back could print twice on a chosen printer
   const printer = activePrinters[0];
@@ -1558,29 +1572,25 @@ function clampEntryOptions(entry) {
 
 function renderSettingsScope() {
   const scope = $("settingsScope");
-  if (!scope) return;
   const entry = activeEntry();
-  scope.innerHTML = "";
   scope.hidden = pendingFiles.length < 2 || !entry;
   if (scope.hidden) return;
-  const label = document.createElement("span");
-  label.className = "settings-scope-name";
-  label.textContent = "Settings for " + entry.name;
-  const applyAll = document.createElement("button");
-  applyAll.type = "button";
-  applyAll.className = "linklike";
-  applyAll.textContent = "Apply to all files";
-  applyAll.onclick = () => {
-    for (const e of pendingFiles) {
-      e.options = Object.assign({}, entry.options);
-      e.tryOtherPrinter = entry.tryOtherPrinter;
-      clampEntryOptions(e);
-    }
-    applyAll.textContent = "Applied to all";
-    setTimeout(() => { if (applyAll.isConnected) applyAll.textContent = "Apply to all files"; }, 1800);
-  };
-  scope.appendChild(label);
-  scope.appendChild(applyAll);
+  const others = pendingFiles.filter((e) => !e.own).length;
+  $("settingsScopeName").textContent = ownScope ? "Only for " + entry.name
+    : others === pendingFiles.length ? "For all " + others + " files"
+    : others ? "For the other " + (others === 1 ? "file" : others + " files") : "Every file has its own settings";
+  $("ownButtons").hidden = !ownScope;
+}
+
+// What is switched on under "More settings", so nothing is on unseen while it is closed.
+function renderMoreSummary() {
+  const entry = settingsEntry(), o = entryLayout(entry), on = [];
+  if (o.orientation !== "auto") on.push(o.orientation);
+  if (o.scaling === "actual") on.push("actual size");
+  if (o.staple) on.push("staple space");
+  if (o.margin) on.push("2 cm left space");
+  if (entry && entry.tryOtherPrinter !== "false") on.push("backup printer");
+  $("moreInUse").textContent = on.length ? "On: " + on.join(", ") : "";
 }
 
 // The tiles, the file rows, the options and the preview, after a printer or file changed.
@@ -1590,6 +1600,7 @@ function renderPrinterChoices() {
   renderSettingsScope();
   renderOptions();
   renderSegments();
+  renderMoreSummary();
   renderRangesField();
   renderPreview();
   updatePrintButton();
@@ -1598,12 +1609,13 @@ function renderPrinterChoices() {
 // Show only the settings the active file's chosen printer(s) can do.
 function renderOptions() {
   const box = $("options");
-  const entry = activeEntry();
+  const entry = settingsEntry();
+  const wholeFile = pendingFiles.length > 1 && !ownScope; // pages are a matter of one file
   let chosen = entry ? printersFor(entry) : [];
   if (!chosen.length && !entry && selectedPrinter()) chosen = [selectedPrinter()];
   box.innerHTML = "";
   if (!chosen.length) {
-    $("layoutOpts").querySelector("#optRanges").closest(".field").hidden = false;
+    $("rangesField").hidden = wholeFile;
     return;
   }
 
@@ -1625,32 +1637,11 @@ function renderOptions() {
     if (!(n >= 1)) n = 1;
     if (n > maxCopies) n = maxCopies;
     if (fixInput) copies.value = String(n);
-    if (entry) { updateEntryOption(entry, "copies", n); renderSettingsScope(); }
+    if (entry) updateEntryOption(entry, "copies", n);
   };
   copies.addEventListener("input", () => { if (/^\d+$/.test(copies.value.trim())) saveCopies(false); });
   copies.addEventListener("change", () => saveCopies(true));
-  box.appendChild(field("Copies", copies));
-
-  if (papers.length > 0) {
-    const paper = selectEl("optPaper", papers.map((p) => [p, p]), opts.paper || papers[0]);
-    paper.addEventListener("change", () => {
-      if (entry) { updateEntryOption(entry, "paper", paper.value); renderSettingsScope(); }
-      renderPreview();
-      if (viewPage) renderPageView();
-    });
-    box.appendChild(field("Paper size", paper));
-  }
-
-  if (ability.color) {
-    const color = selectEl("optColor", [
-      ["monochrome", "Black & white"],
-      ["color", "Colour"],
-    ], opts.color || "monochrome");
-    color.addEventListener("change", () => {
-      if (entry) { updateEntryOption(entry, "color", color.value); renderSettingsScope(); }
-    });
-    box.appendChild(field("Colour", color));
-  }
+  box.appendChild(field(wholeFile ? "Copies of each" : "Copies", copies));
 
   if (ability.sides === "two") {
     const sides = selectEl("optSides", [
@@ -1659,7 +1650,7 @@ function renderOptions() {
       ["two-sided-short-edge", "Both sides (flip on short edge)"],
     ], opts.sides || "one-sided");
     sides.addEventListener("change", () => {
-      if (entry) { updateEntryOption(entry, "sides", sides.value); renderSettingsScope(); renderPreview(); }
+      if (entry) { updateEntryOption(entry, "sides", sides.value); renderPreview(); }
     });
     box.appendChild(field("Sides", sides));
   } else if (ability.sides === "hand") {
@@ -1668,12 +1659,33 @@ function renderOptions() {
       [HAND_FLIP, "Both sides (you turn the paper over)"],
     ], opts.sides || "one-sided");
     sides.addEventListener("change", () => {
-      if (entry) { updateEntryOption(entry, "sides", sides.value); renderSettingsScope(); renderPreview(); }
+      if (entry) { updateEntryOption(entry, "sides", sides.value); renderPreview(); }
     });
     box.appendChild(field("Sides", sides));
   }
 
-  $("layoutOpts").querySelector("#optRanges").closest(".field").hidden = ability.noRanges;
+  if (ability.color) {
+    const color = selectEl("optColor", [
+      ["monochrome", "Black & white"],
+      ["color", "Colour"],
+    ], opts.color || "monochrome");
+    color.addEventListener("change", () => {
+      if (entry) updateEntryOption(entry, "color", color.value);
+    });
+    box.appendChild(field("Colour", color));
+  }
+
+  if (papers.length > 0) {
+    const paper = selectEl("optPaper", papers.map((p) => [p, p]), opts.paper || papers[0]);
+    paper.addEventListener("change", () => {
+      if (entry) updateEntryOption(entry, "paper", paper.value);
+      renderPreview();
+      if (viewPage) renderPageView();
+    });
+    box.appendChild(field("Paper size", paper));
+  }
+
+  $("rangesField").hidden = ability.noRanges || wholeFile;
   if (ability.notes.length) {
     const note = document.createElement("div");
     note.className = "field-note";
@@ -1852,8 +1864,10 @@ function setupPrintModal() {
   $("printButton").addEventListener("click", submitPrint);
   $("bucketButton").addEventListener("click", addToBucket);
   $("bucketPrint").addEventListener("click", () => openHeldFiles(bucket, true));
+  $("ownDone").onclick = () => backToAllFiles(false);
+  $("ownReset").onclick = () => backToAllFiles(true);
   const saveFailover = (event) => {
-    const entry = activeEntry();
+    const entry = settingsEntry();
     if (!entry) return;
     if (event && event.target === $("failover") && !$("failover").checked) {
       $("otherKind").checked = false;
@@ -1861,7 +1875,7 @@ function setupPrintModal() {
       $("failover").checked = true;
     }
     entry.tryOtherPrinter = $("otherKind").checked ? "other" : $("failover").checked ? "same" : "false";
-    renderSettingsScope();
+    settingsChanged(entry);
   };
   $("failover").addEventListener("change", saveFailover);
   $("otherKind").addEventListener("change", saveFailover);
@@ -1886,6 +1900,7 @@ async function submitPrint() {
   const ready = pendingFiles.filter((e) => e.status === "ready");
   const unclear = ready.find((e) => e.rangesBad);
   if (unclear) {
+    if (pendingFiles.length > 1) changeOneFile(unclear); // its Pages box is there
     box.className = "modal-message error";
     box.textContent = "Check the pages to print" + (ready.length > 1 ? " for " + unclear.name : "") +
       ": use page numbers from 1 to " + (unclear.pageCount || "the last page") + ", like 1-3 or 2,5.";
@@ -1895,7 +1910,7 @@ async function submitPrint() {
   if (noPrinter || !ready.length) {
     box.className = "modal-message error";
     box.textContent = noPrinter
-      ? (isPerFileMode() || pendingFiles.length > 1 ? "Choose a printer for " + noPrinter.name + "." : "Pick a printer first.")
+      ? (pendingFiles.length > 1 ? "Choose a printer for " + noPrinter.name + "." : "Pick a printer first.")
       : "There's nothing ready to print yet.";
     return;
   }

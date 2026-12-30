@@ -88,7 +88,7 @@ function checkVersionEverywhere(v) {
   // Every release tells people what changed, in English, Sinhala and Tamil (whatsnew.js).
   const notes = fs.readFileSync(path.join(SRC, "server/public/whatsnew.js"), "utf8");
   const entry = (notes.split('"' + v + '": {')[1] || "").split(/\n  "\d/)[0];
-  if (!["en", "si", "ta"].every((k) => new RegExp("\\n\\s+" + k + ": \\{[^}]*items: \\[\\s*\"").test(entry))) stop("server/public/whatsnew.js has no \"What's new\" notes for " + v + " in English, Sinhala and Tamil.\nAdd them, build again, then publish.");
+  if (!["en", "si", "ta"].every((k) => new RegExp("\\n\\s+" + k + ": \\{[^}]*items: \\[\\s*\\[?\"").test(entry))) stop("server/public/whatsnew.js has no \"What's new\" notes for " + v + " in English, Sinhala and Tamil.\nAdd them, build again, then publish.");
 }
 
 function publicKeysInBuild() {
