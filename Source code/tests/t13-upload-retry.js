@@ -18,7 +18,7 @@ function setup() {
     setTimeout: (fn, ms) => { timers.set(nextTimer, { fn, ms }); return nextTimer++; },
     clearTimeout: (id) => timers.delete(id),
     renderPrintModal() {}, renderFileList() { fileListRebuilds++; }, renderPreview() { previewRebuilds++; }, loadPreview() {},
-    pendingFiles: [], activeIndex: 0,
+    pendingFiles: [], inPreview: (e) => box.pendingFiles[0] === e,
   };
   vm.runInNewContext(code + "\nthis.uploadEntry = uploadEntry; this.uploadSoon = uploadSoon; this.getUploadsRunning = () => uploadsRunning;", box);
   const quiet = () => { const [[id, t]] = timers; timers.delete(id); t.fn(); return t.ms; };

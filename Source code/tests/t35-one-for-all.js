@@ -15,12 +15,14 @@ const w = vm.runInNewContext(`
   const HAND_FLIP = "by-hand", KINDS = { laser: {}, inkjet: {} }, OFFICE_SWAP = { inkjet: "laser", laser: "inkjet" };
   const blank = { focus() {}, querySelector: () => null }, $ = () => blank;
   const renderPrinterChoices = () => {}, renderFileList = () => {}, renderMoreSummary = () => {};
-  let printers = [], pendingFiles = [], chosenPrinterId = null, activeIndex = 0, uploadCounter = 0;
+  let printers = [], pendingFiles = [], chosenPrinterId = null, activeIndex = 0, uploadCounter = 0, lastPrinterId = null, store = {};
+  const PRINTER_KEY = "last", localStorage = { getItem: (k) => { if (!store) throw new Error("blocked"); return store[k] || null; }, setItem: (k, v) => { if (!store) throw new Error("blocked"); store[k] = v; } };
   ${["defaultEntryOptions", "newEntry", "settingsEntry", "copyShared", "applyShared", "ownText", "leaveOwnScope", "selectFile", "sameAsOthers", "settingsChanged",
-    "activeEntry", "updateEntryOption", "syncDefaultPrinters", "selectedPrinter", "printersFor", "commonAbilities", "clampEntryOptions", "printPlan"].map(take).join("\n")}
+    "activeEntry", "updateEntryOption", "syncDefaultPrinters", "selectedPrinter", "printersFor", "commonAbilities", "clampEntryOptions", "printPlan", "rememberPrinter", "rememberedPrinter"].map(take).join("\n")}
   let shared = newEntry({}), ownScope = false;
   ({
-    open(list, names) { printers = list; pendingFiles = names.map((name) => newEntry({ name, status: "ready" })); shared = newEntry({}); ownScope = false; activeIndex = 0; chosenPrinterId = null; syncDefaultPrinters(); return pendingFiles; },
+    open(list, names) { printers = list; pendingFiles = names.map((name) => newEntry({ name, status: "ready" })); shared = newEntry({}); ownScope = false; activeIndex = 0; chosenPrinterId = rememberedPrinter(); syncDefaultPrinters(); return pendingFiles; },
+    sent: () => rememberPrinter(printPlan(pendingFiles, printersFor)), forget(saving) { store = saving ? {} : null; lastPrinterId = null; }, reload() { lastPrinterId = null; },
     set: (key, value) => updateEntryOption(settingsEntry(), key, value),
     printer(id) { const e = settingsEntry(); e.printerIds = new Set([id]); if (e === shared) chosenPrinterId = id; else e.customPrinters = true; clampEntryOptions(e); if (e === shared) applyShared(); },
     click: selectFile, all: () => selectFile(null), same: sameAsOthers, tag: ownText,
@@ -60,6 +62,29 @@ w.now([Object.assign({}, canon, { broken: true }), epson, hp]);
 ok(!w.jobs().includes("a:"), "nor are the rest, when the printer for all is out of order");
 [a, b] = w.open([canon], ["a", "b"]);
 ok(w.jobs() === "a:cx1,b:cx1", "with one printer there is nothing to choose");
+
+// ---- the printer used last
+[a, b, c] = w.open([canon, epson, hp], ["a", "b", "c"]);
+w.printer("c"); w.click(c); w.printer("e"); w.all();
+w.open([canon, epson, hp], ["a", "b"]);
+ok(w.jobs() === "", "a printer chosen but never printed on is not remembered");
+[a, b, c] = w.open([canon, epson, hp], ["a", "b", "c"]);
+w.printer("c"); w.set("copies", 20); w.click(c); w.printer("e"); w.all(); w.sent(); w.reload();
+[a, b] = w.open([canon, epson, hp], ["a", "b"]);
+ok(w.jobs() === "a:cx1,b:cx1", "next time the printer used for all is already chosen, but not the 20 copies or one file's own printer");
+w.click(b); w.printer("h"); w.all();
+ok(w.jobs() === "a:cx1,b:hx1", "and one file can be changed straight away");
+for (const [why, list] of [["off", [Object.assign({}, canon, { online: false }), epson, hp]], ["out of order", [Object.assign({}, canon, { broken: true }), epson, hp]], ["gone", [epson, hp]]]) {
+  w.open(list, ["a", "b"]);
+  ok(w.jobs() === "", "when that printer is " + why + ", the page asks instead of choosing for you");
+}
+[a, b] = w.open([canon, epson, hp], ["a", "b"]);
+w.click(a); w.printer("h"); w.click(b); w.printer("e"); w.all(); w.sent();
+w.open([canon, epson, hp], ["a"]);
+ok(w.jobs() === "a:ex1", "when no file used the one for all, the printer used last is remembered");
+w.forget(false);
+w.open([canon, epson, hp], ["a"]); w.printer("h"); w.sent(); w.open([canon, epson, hp], ["a"]);
+ok(w.jobs() === "a:hx1", "a browser that blocks saving still remembers until the page is closed");
 
 // ---- the pop-up
 function popup(saved, first) {

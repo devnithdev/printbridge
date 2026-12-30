@@ -512,6 +512,23 @@ function settingsChanged(entry) {
   renderMoreSummary();
 }
 
+// The printer this device printed on last is already chosen next time, but only while
+// it is on and working: a print must not wait unseen at one that is off.
+const PRINTER_KEY = "printbridge-last-printer";
+let lastPrinterId = null; // for a browser that blocks saving
+
+function rememberPrinter(jobs) {
+  const all = jobs.find((j) => j.printer.id === chosenPrinterId); // one file's own printer isn't the one for next time
+  lastPrinterId = (all || jobs[jobs.length - 1]).printer.id;
+  try { localStorage.setItem(PRINTER_KEY, lastPrinterId); } catch (err) { /* only until the page is closed, then */ }
+}
+
+function rememberedPrinter() {
+  let id = lastPrinterId;
+  try { id = localStorage.getItem(PRINTER_KEY) || id; } catch (err) { /* blocked */ }
+  return printers.some((p) => p.id === id && p.online && !p.broken) ? id : null;
+}
+
 let modalEpoch = 0;
 
 async function showPrintModal(message) {
@@ -526,6 +543,7 @@ async function showPrintModal(message) {
     try { await loadPrinters(true); } catch (err) { /* shown below as "no printers" */ }
   }
   if (epoch !== modalEpoch) return;
+  chosenPrinterId = rememberedPrinter();
   syncDefaultPrinters();
   renderPrinterChoices();
   $("printModal").hidden = false;
@@ -2045,6 +2063,7 @@ function cancelCountdown() {
 async function sendPrints(plan) {
   if (!plan) return;
   const { jobs } = plan;
+  rememberPrinter(jobs);
   const button = $("printButton");
   const box = $("printMessage");
   $("printModal").hidden = false;

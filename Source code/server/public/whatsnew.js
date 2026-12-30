@@ -11,7 +11,7 @@ var WHATS_NEW = {
       items: [
         ["files", "Choose once for all files", "Printer, copies and sides now apply to every file."],
         ["change", "One file different?", "Click that file, then change it. The others stay the same."],
-        ["simple", "A simpler screen", "Rarely used options are under More settings."],
+        ["printer", "It remembers your printer", "The printer you used last is already chosen."],
       ],
       ok: "Got it",
     },
@@ -20,7 +20,7 @@ var WHATS_NEW = {
       items: [
         ["files", "එක පාරක් තෝරන්න, files ඔක්කොටම", "Printer එක, copies ගාණ සහ sides දැන් හැම file එකකටම වැටෙනවා."],
         ["change", "එක file එකක් විතරක් වෙනස් ද?", "ඒ file එක click කරලා වෙනස් කරන්න. අනිත් ඒවා එහෙමම තියෙනවා."],
-        ["simple", "Screen එක දැන් සරලයි", "අඩුවෙන් පාවිච්චි වෙන දේවල් More settings යටතේ තියෙනවා."],
+        ["printer", "ඔයාගේ printer එක මතක තියාගන්නවා", "අන්තිමට use කරපු printer එක දැනටමත් තෝරලා තියෙනවා."],
       ],
       ok: "හරි",
     },
@@ -29,7 +29,7 @@ var WHATS_NEW = {
       items: [
         ["files", "எல்லா கோப்புகளுக்கும் ஒரே முறை தேர்வு", "பிரிண்டர், நகல்கள், பக்கங்கள் எல்லா கோப்புகளுக்கும் பொருந்தும்."],
         ["change", "ஒரு கோப்பு மட்டும் வேறா?", "அந்தக் கோப்பை click செய்து மாற்றுங்கள். மற்றவை அப்படியே இருக்கும்."],
-        ["simple", "திரை இப்போது எளிமையானது", "அரிதாகப் பயன்படும் அமைப்புகள் More settings-இல் உள்ளன."],
+        ["printer", "உங்கள் பிரிண்டரை நினைவில் வைக்கும்", "கடைசியாகப் பயன்படுத்திய பிரிண்டர் ஏற்கனவே தேர்வாகியிருக்கும்."],
       ],
       ok: "சரி",
     },
@@ -589,7 +589,6 @@ var WHATS_NEW = {
 var WHATS_NEW_ICONS = {
   files: '<path d="M8 7V3h9l4 4v10h-4"/><path d="M3 7h9l4 4v10H3z"/><path d="m6.5 15 2 2 4-4"/>',
   change: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
-  simple: '<path d="M4 6h16M4 12h16M4 18h9"/>',
   printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   fixed: '<path d="m4 12 5 5L20 6"/>',
 };
