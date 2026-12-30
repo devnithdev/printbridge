@@ -97,9 +97,9 @@ function popup(saved, first) {
   vm.runInContext(fs.readFileSync(path.join(PUBLIC, "whatsnew.js"), "utf8"), ctx);
   return { ctx, modal: get("whatsNewModal"), title: () => get("whatsNewTitle").textContent, cards: () => get("whatsNewList").children, ok: () => get("whatsNewOk").onclick(), buttons };
 }
-const V = "4.2.37", words = popup().ctx.WHATS_NEW[V];
+const V = "4.2.38", words = popup().ctx.WHATS_NEW[V];
 let p = popup(); p.ctx.showWhatsNew(V);
-ok(!p.modal.hidden && p.title() === words.si.title && p.cards().length === 3, "What's new opens in Sinhala, one card for each change");
+ok(!p.modal.hidden && p.title() === words.si.title && p.cards().length === words.si.items.length, "What's new opens in Sinhala, one card for each change");
 p.buttons[1].onclick(); const tamil = p.title(); p.buttons[2].onclick();
 ok(tamil === words.ta.title && p.title() === words.en.title, "the buttons switch to Tamil and English");
 p.ok(); p.ctx.showWhatsNew(V);

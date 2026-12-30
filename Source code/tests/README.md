@@ -45,5 +45,4 @@ These run on Linux/macOS. The Windows-only parts (the Task Scheduler task,
 the installer) are covered by manual checks on Windows and Mac.
 t4, t5 and t6 need a real network card: on a machine with only
 loopback (some virtual machines) the network question can't be sent and
-t4-t6 fail for that reason alone. t2, t8 and t9 also use the network
-question, so CI leaves all of t2 and t4-t9 out.
+t4-t6 fail for that reason alone. GitHub's own computers have one, so CI runs them all.

@@ -5,6 +5,32 @@
 // Newest first. At most 3 items, each [picture, about five bold words, one short line];
 // the pictures are in WHATS_NEW_ICONS. "si" is everyday Sinhala mixed with English words.
 var WHATS_NEW = {
+  "4.2.38": {
+    en: {
+      title: "Better on weak Wi-Fi",
+      items: [
+        ["wifi", "Weak Wi-Fi? It keeps trying", "If the Wi-Fi drops for a moment, your print is sent when it comes back."],
+        ["fixed", "No more stuck \"Sending...\"", "If there is no answer, it tells you to check the queue first."],
+      ],
+      ok: "Got it",
+    },
+    si: {
+      title: "Wi-Fi එක දුර්වල වුණත් දැන් හොඳට වැඩ",
+      items: [
+        ["wifi", "Wi-Fi weak ද? ආයෙත් try කරනවා", "Wi-Fi එක පොඩ්ඩකට ගියත්, ආපහු ආවම print එක යවනවා."],
+        ["fixed", "\"Sending...\" එකේ හිරවෙන්නේ නෑ", "Answer එකක් නැත්නම්, මුලින්ම queue එක බලන්න කියලා කියනවා."],
+      ],
+      ok: "හරි",
+    },
+    ta: {
+      title: "பலவீனமான Wi-Fi-இலும் நன்றாக அச்சிடும்",
+      items: [
+        ["wifi", "Wi-Fi பலவீனமா? மீண்டும் முயற்சிக்கும்", "Wi-Fi சிறிது நேரம் நின்றாலும், திரும்பி வந்ததும் உங்கள் அச்சு அனுப்பப்படும்."],
+        ["fixed", "\"Sending...\" இல் இனி சிக்காது", "பதில் வராவிட்டால், முதலில் queue-ஐப் பார்க்கச் சொல்லும்."],
+      ],
+      ok: "சரி",
+    },
+  },
   "4.2.37": {
     en: {
       title: "Printing many files is easier",
@@ -590,6 +616,7 @@ var WHATS_NEW_ICONS = {
   files: '<path d="M8 7V3h9l4 4v10h-4"/><path d="M3 7h9l4 4v10H3z"/><path d="m6.5 15 2 2 4-4"/>',
   change: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
   printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><path d="M12 20h.01"/>',
   fixed: '<path d="m4 12 5 5L20 6"/>',
 };
 
