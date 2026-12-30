@@ -26,6 +26,10 @@ One main computer runs the printing page, computers with printers share them, an
 | **Simple role-based setup** | **Built-in status check** |
 | <img src="Source%20code/installer/guide-img/role-main.png" alt="Setup installer role picker" width="420"> | <img src="Source%20code/installer/guide-img/check.png" alt="Check PrintBridge status page" width="420"> |
 
+**Several files at once: choose once for all, or click one file to change only that one**
+
+<img src="Source%20code/installer/guide-img/screen-several.png" alt="Printing five files with one set of settings" width="640">
+
 ---
 
 ## Highlights

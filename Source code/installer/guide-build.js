@@ -280,7 +280,7 @@ c.push(
   numbered("program")("Print the way you always do (**Ctrl+P**, or **File > Print**), and choose the printer **PrintBridge**."),
   numbered("program")("Set things up in the program's own Print window as usual. It all works: **Print Selection** in Excel (select the cells first), **Landscape**, **Fit Sheet on One Page**, margins, and the program's own preview."),
   numbered("program")("Click **Print**. The printing page opens in the web browser, showing the printout:"),
-  ...picture("preview", 430, "The printing page after printing part of an Excel sheet. Tap the printer to use, then Print."),
+  ...picture("preview", 430, "The printing page after printing from Excel. Tap the printer to use, then Print."),
   numbered("program")("Check the pages, tap the **office printer** to use, and press **Print**. Collect it from that printer."),
   P("Nothing is printed until **Print** is pressed on the printing page. Closing it throws the printout away."),
   H2("From a phone, tablet or any computer"),

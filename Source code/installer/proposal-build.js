@@ -230,13 +230,13 @@ c.push(
   H("The sign on the wall, and what the person looking after it sees"),
   table([3900, W - 3900], [new TableRow({ children: [
     cell([
-      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 }, children: [img("f-poster.png", 200, 259)] }),
+      new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 60 }, children: [img("f-poster.png", 200, 275)] }),
       new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Figure 5. The sign, printed from the page itself and taped next to each printer.", size: 15, color: GREY })] }),
     ], 3900, { ml: 0 }),
     cell([
       small("The sign carries the page's address as a QR code and in writing, with four short steps. Anyone can print from it with no explanation, which is what makes this work with no training."),
       small("The **Printers & setup** page lists every printer, which computer it is on, and whether that computer is switched on. A broken printer can be hidden from everyone with one click, without unplugging anything."),
-      new Paragraph({ spacing: { before: 80, after: 60 }, children: [img("f-manage.png", 360, 116)] }),
+      new Paragraph({ spacing: { before: 80, after: 60 }, children: [img("f-manage.png", 360, 178)] }),
       new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: "Figure 6. The printer list. A filled dot means that computer is on.", size: 15, color: GREY })] }),
       small("**Check PrintBridge**, in the Start menu of any of the computers, says in plain words whether everything is working, and what to do if it isn't."),
     ], W - 3900, { ml: 200 }),
